@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<fx:root type="VBox" xmlns:fx="http://javafx.com/fxml/1">
+ <ScrollPane id="homeScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS">
+  <content><VBox spacing="20" styleClass="page,home-content">
+   <HBox alignment="CENTER_LEFT"><Label fx:id="greeting" text="홈" styleClass="page-title"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="connection" styleClass="muted"/></HBox>
+   <HBox fx:id="hero" alignment="CENTER_LEFT" spacing="24" styleClass="home-hero">
+    <VBox spacing="12" HBox.hgrow="ALWAYS" alignment="CENTER_LEFT">
+     <Label text="LISTEN TOGETHER" styleClass="hero-eyebrow"/>
+     <Label text="같은 음악,&#10;같은 순간." styleClass="hero-title"/>
+     <Label text="친구와 함께하는 음악 감상" styleClass="page-subtitle"/>
+     <Button fx:id="together" id="homeTogetherButton" text="함께 듣기  ↗" styleClass="primary"/>
+    </VBox><StackPane fx:id="lpSlot"/>
+   </HBox>
+   <HBox fx:id="recentHeader" alignment="CENTER_LEFT"><Label fx:id="recentHeading" text="최근 들은 음악" styleClass="section-title"/><Region HBox.hgrow="ALWAYS"/><Button fx:id="recentAll" id="homeRecentAll" text="전체 보기  ↗" styleClass="quiet-button"/></HBox>
+   <ScrollPane fx:id="recentScroll" id="homeRecentScroll" fitToHeight="true" pannable="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" minHeight="205" prefHeight="215">
+    <content><HBox fx:id="recent" id="homeRecent" spacing="16" alignment="TOP_LEFT"/></content>
+   </ScrollPane>
+   <VBox fx:id="discovery" spacing="12">
+    <HBox alignment="CENTER_LEFT"><Label text="인기 차트" styleClass="section-title"/><Region HBox.hgrow="ALWAYS"/><HBox fx:id="chartTabs" spacing="8"/></HBox>
+    <VBox styleClass="home-ranking-panel" spacing="8">
+     <Label fx:id="chartStatus" id="homeChartStatus" styleClass="muted" wrapText="true"/>
+     <GridPane fx:id="today" id="homeToday" hgap="28"/>
+    </VBox>
+   </VBox>
+  </VBox></content>
+ </ScrollPane>
+</fx:root>

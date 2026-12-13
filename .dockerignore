@@ -1,0 +1,13 @@
+.git
+**/target
+.tools
+.idea
+.env
+db.properties
+certificates
+**/*.p12
+**/*.jks
+**/*.key
+logs
+.syncmusic*
+*.zip

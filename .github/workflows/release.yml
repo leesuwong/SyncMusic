@@ -1,0 +1,44 @@
+name: Package tagged release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B -ntp clean verify
+      - shell: pwsh
+        run: ./scripts/Package-Windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyncMusic-Windows
+          path: dist/SyncMusic-Windows-2.0.0.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyncMusic-server
+          include-hidden-files: true
+          path: |
+            syncmusic-server/target/*.jar
+            syncmusic-server/target/lib
+            .mvn/find-java.cmd
+            server.cmd
+            server-local.cmd
+            migrate-db.cmd
+            db.properties.example
+            schema.sql
+            scripts/New-TlsCertificate.ps1
+            generate-tls-cert.ps1
+            check-server.ps1
+            allow-server-firewall.ps1
+            remove-server-firewall.ps1
+            DEPLOYMENT.md
+            DATABASE.md
+            SECURITY.md

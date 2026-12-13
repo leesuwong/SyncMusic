@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<fx:root type="HBox" xmlns:fx="http://javafx.com/fxml/1" spacing="16" alignment="CENTER_LEFT" styleClass="shared-player">
+ <StackPane fx:id="artSlot"/>
+ <VBox spacing="10" alignment="CENTER_LEFT" minWidth="0" HBox.hgrow="ALWAYS">
+  <Label fx:id="playbackStatus" text="공유 플레이어" styleClass="muted"/>
+  <HBox alignment="CENTER_LEFT" spacing="8"><Label fx:id="title" id="sharedSongTitle" styleClass="shared-song-title" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/><Button fx:id="favorite" id="sharedFavoriteButton"/></HBox>
+  <Label fx:id="artist" id="sharedArtist" styleClass="page-subtitle" minWidth="0"/>
+  <VBox spacing="4"><Slider fx:id="seek" id="roomSeek" minWidth="60"/><HBox><Label fx:id="elapsed" text="0:00" styleClass="muted"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="total" text="0:00" styleClass="muted"/></HBox></VBox>
+  <HBox spacing="6" alignment="CENTER"><Button fx:id="shuffle" id="roomShuffleButton"/><Button fx:id="previous" id="serverPreviousButton"/><Button fx:id="play" id="serverPlayButton"/><Button fx:id="next" id="serverNextButton"/><Button fx:id="repeat" id="roomRepeatButton"/></HBox>
+ </VBox>
+</fx:root>

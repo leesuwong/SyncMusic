@@ -1,0 +1,10 @@
+<configuration>
+ <property name="LOG_DIR" value="${SYNCMUSIC_LOG_DIR:-logs}"/>
+ <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender"><encoder><pattern>%d{HH:mm:ss} %-5level %logger{28} %X{requestId} %X{roomId} - %msg%n</pattern></encoder></appender>
+ <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+  <file>${LOG_DIR}/server.log</file><rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+   <fileNamePattern>${LOG_DIR}/server.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern><maxFileSize>10MB</maxFileSize><maxHistory>14</maxHistory><totalSizeCap>200MB</totalSizeCap>
+  </rollingPolicy><encoder><pattern>%d %-5level %logger{32} %X{requestId} %X{roomId} - %msg%n</pattern></encoder>
+ </appender>
+ <logger name="com.zaxxer.hikari" level="INFO"/><root level="INFO"><appender-ref ref="CONSOLE"/><appender-ref ref="FILE"/></root>
+</configuration>

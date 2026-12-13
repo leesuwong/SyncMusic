@@ -1,0 +1,12 @@
+package syncmusic.network;
+
+public enum ErrorCode {
+    INVALID_REQUEST,
+    AUTH_FAILED,
+    NOT_AUTHORIZED,
+    RATE_LIMITED,
+    DATABASE_UNAVAILABLE,
+    SERVER_BUSY,
+    SESSION_EXPIRED,
+    VERSION_MISMATCH
+}
