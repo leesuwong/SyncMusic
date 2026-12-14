@@ -60,6 +60,12 @@ export function useAccount() {
     [mode, show] = useState<Mode>("LOGIN"),
     [offline, lost] = useState(false);
   const last = useRef<string | undefined>(undefined);
+  function enter(data: Status) {
+    last.current = data.profile?.username || "";
+    history.replaceState(null, "", "/");
+    set({ profile: data.profile, mailConfigured: data.mailConfigured });
+    lost(false);
+  }
   async function check() {
     try {
       const data = await call("");
@@ -85,10 +91,72 @@ export function useAccount() {
       window.removeEventListener("focus", check);
     };
   }, []);
-  return { mode, status, show, offline, check };
+  return { mode, status, show, offline, check, enter };
+}
+async function spinIn(panel: HTMLElement | null) {
+  const disc = panel?.querySelector<HTMLElement>(".identity .record");
+  if (
+    !panel ||
+    !disc ||
+    !disc.animate ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  try {
+    if (
+      JSON.parse(localStorage.getItem("syncmusic.guest.preferences") || "{}")
+        ?.animations === false
+    )
+      return;
+  } catch {
+    /* Storage may be unavailable. */
+  }
+  const box = disc.getBoundingClientRect();
+  const x = (innerWidth - box.width) / 2 - box.left;
+  const y = (innerHeight - box.height) / 2 - box.top;
+  panel.inert = true;
+  panel.classList.add("entering");
+  const duration = 880;
+  const frame = (
+    offset: number,
+    distance: number,
+    angle: number,
+    size: number,
+    opacity = 1,
+  ) => ({
+    offset,
+    opacity,
+    transform:
+      "translate(" +
+      x * distance +
+      "px," +
+      y * distance +
+      "px) rotate(" +
+      angle +
+      "deg) scale(" +
+      size +
+      ")",
+  });
+  const spin = disc.animate(
+    [
+      frame(0, 0, 0, 1),
+      frame(0.18, 0.045, 33, 1.08),
+      frame(0.4, 0.39, 175, 0.96),
+      frame(0.62, 0.82, 430, 0.68),
+      frame(0.8, 0.98, 710, 0.29),
+      frame(0.94, 1, 967, 0.06, 0.8),
+      frame(1, 1, 1080, 0.001, 0),
+    ],
+    { duration, fill: "forwards" },
+  );
+  await Promise.race([
+    spin.finished.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, duration + 120)),
+  ]);
 }
 type Account = ReturnType<typeof useAccount>;
 export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
+  const panel = useRef<HTMLElement>(null);
   const mode = a.mode,
     p = a.status?.profile,
     login = mode === "LOGIN",
@@ -137,7 +205,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
     say("");
     try {
       if (login || profile) {
-        await call(
+        const result = await call(
           profile ? "/logout" : "/login",
           profile ? {} : { username: user.trim(), password, remember },
         );
@@ -145,7 +213,11 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
         sessionStorage.removeItem("sync-room");
         sessionStorage.removeItem("room-nick");
         sessionStorage.removeItem("smGuest");
-        location.reload();
+        if (login && panel.current?.closest(".entry")) {
+          pass("");
+          await spinIn(panel.current);
+          a.enter(result);
+        } else location.replace("/");
         return;
       }
       const action = again ? "REQUEST" : step;
@@ -224,7 +296,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
   );
   const disabled = !login && !profile && !a.status?.mailConfigured;
   return (
-    <section className="glass account">
+    <section ref={panel} className="glass account">
       <div className="identity">
         <Album d={{ id: -1, catalog: [], recent: [], playing: false }} />
         <h2>같은 음악, 같은 순간.</h2>
@@ -433,7 +505,9 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
             )}
             {login && (
               <small>
-                {a.status?.mailConfigured ? "게스트 기록과 회원 보관함은 별도로 유지됩니다." : "무료 테스트는 게스트로 이용하세요. 서버가 절전 상태에 들어가거나 재시작되면 기록이 사라집니다."}
+                {a.status?.mailConfigured
+                  ? "게스트 기록과 회원 보관함은 별도로 유지됩니다."
+                  : "무료 테스트는 게스트로 이용하세요. 서버가 절전 상태에 들어가거나 재시작되면 기록이 사라집니다."}
               </small>
             )}
           </>
@@ -449,9 +523,14 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
             type="button"
             className="guestEntry"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
+              lock(true);
+              await spinIn(panel.current);
               sessionStorage.setItem("smGuest", "yes");
-              location.replace("/");
+              a.enter({
+                profile: null,
+                mailConfigured: !!a.status?.mailConfigured,
+              });
             }}
           >
             게스트로 계속하기

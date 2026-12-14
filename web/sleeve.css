@@ -332,3 +332,60 @@
     padding-inline: 10px;
   }
 }
+.entry:has(.entering) {
+  overflow: clip;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-motion="on"] {
+    animation: arrive 0.32s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      filter: brightness(0.75);
+    }
+  }
+}
+.entry .account.entering {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transition:
+    background-color 0.35s,
+    border-color 0.35s,
+    box-shadow 0.35s;
+}
+.entering .authform,
+.entering .identity > :not(.album) {
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 0.24s,
+    transform 0.34s;
+}
+.entering .identity,
+.entering .identity .album {
+  position: relative;
+  z-index: 3;
+}
+.entering .record {
+  box-shadow:
+    0 0 45px #b5acff66,
+    0 0 90px #829fff33;
+}
+.entering .record::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  z-index: 3;
+  background: conic-gradient(
+    from 35deg,
+    transparent,
+    #a1eaff66 14deg,
+    transparent 39deg,
+    transparent 180deg,
+    #cdb0ff55 197deg,
+    transparent 224deg
+  );
+  mask: radial-gradient(circle, transparent 29%, black 63%);
+}

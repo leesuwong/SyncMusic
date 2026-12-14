@@ -115,7 +115,12 @@ export function MyPage({
           )}
           <Button
             onClick={() => {
-              a.show(p ? "PROFILE" : "LOGIN");
+              if (!p) {
+                sessionStorage.removeItem("smGuest");
+                location.assign("/login");
+                return;
+              }
+              a.show("PROFILE");
               go(7);
             }}
           >
