@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.VBox?>
-<fx:root type="VBox" xmlns:fx="http://javafx.com/fxml/1" spacing="10">
- <Label fx:id="security" id="tlsStatus" styleClass="muted" wrapText="true"/>
- <CheckBox fx:id="reconnect" id="autoReconnect" text="자동 재접속" selected="true"/>
- <Button fx:id="retry" id="retryConnectionButton" text="지금 재접속"/>
-</fx:root>

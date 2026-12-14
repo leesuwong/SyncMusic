@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<fx:root type="VBox" xmlns:fx="http://javafx.com/fxml/1" spacing="5" minWidth="0" minHeight="65">
- <children><ListView fx:id="list" minWidth="0" minHeight="0" VBox.vgrow="ALWAYS"/><Button fx:id="unread" maxWidth="Infinity"/></children>
-</fx:root>

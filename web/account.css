@@ -1,0 +1,188 @@
+.account {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+  align-items: center;
+  gap: 7%;
+  padding: clamp(26px, 4vw, 72px);
+  min-height: clamp(510px, 68vh, 820px);
+  background: linear-gradient(135deg, #9dace935, #aaa1d814);
+}
+.identity {
+  text-align: center;
+}
+.identity .album {
+  width: 100%;
+  max-width: 490px;
+  margin: 0 auto 36px;
+}
+.identity h2 {
+  font-size: clamp(20px, 2vw, 32px);
+}
+.identity p {
+  letter-spacing: 0.15em;
+  opacity: 0.7;
+  font-size: 13px;
+}
+.authform {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  margin: auto;
+  letter-spacing: -0.025em;
+}
+.authform:focus-within {
+  outline: none;
+}
+.authform h2 {
+  font-size: 27px;
+  margin-bottom: 8px;
+}
+.authform label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  font-size: 14px;
+  color: inherit;
+  font-weight: 500;
+}
+.authform input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--deep);
+  color: inherit;
+  transition: border-color 0.15s;
+}
+.authform input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+.authform .secret {
+  position: relative;
+}
+.authform .secret input {
+  padding-right: 50px;
+}
+.secret button {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  display: grid;
+  place-items: center;
+  opacity: 0.8;
+}
+.authform .options,
+.who {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.authform .options label {
+  align-items: center;
+  flex-direction: row;
+  font-size: 13px;
+  cursor: pointer;
+}
+.authform input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.authform .options button {
+  padding: 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.authform .full {
+  background: var(--ink);
+  color: var(--base);
+  font-weight: 700;
+  padding: 4px;
+}
+.authform .full:enabled:hover {
+  background: var(--ink);
+  filter: brightness(0.92);
+}
+.authform .alternate {
+  border: 1px solid var(--line);
+}
+.authform small {
+  line-height: 1.65;
+}
+.authform p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.authform .failure,
+.authform .setup {
+  padding: 12px;
+  background: #db647424;
+  border-radius: 12px;
+}
+.who {
+  justify-content: start;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.who svg:not(.sky) {
+  width: 40px;
+  height: 40px;
+}
+.who small {
+  font-size: 14px;
+}
+header b {
+  overflow: hidden;
+  max-width: 145px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1000px) {
+  .account {
+    gap: 5%;
+    padding: 5%;
+  }
+}
+@media (max-width: 740px) {
+  .account {
+    grid-template-columns: 100%;
+    gap: 20px;
+    padding: 22px 18px;
+    min-height: 0;
+  }
+  .identity .album {
+    width: 140px;
+    margin: 0 auto;
+  }
+  .identity h2,
+  .identity p {
+    display: none;
+  }
+  .authform {
+    gap: 12px;
+  }
+  .authform h2 {
+    text-align: center;
+    font-size: 23px;
+  }
+  .authform input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .authform .options label,
+  .authform .options button {
+    font-size: 12px;
+  }
+}

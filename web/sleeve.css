@@ -1,0 +1,334 @@
+.studio {
+  gap: 5%;
+  padding: 4% 3.7%;
+  min-height: 380px;
+}
+.album {
+  position: relative;
+  width: 55%;
+  aspect-ratio: 1.44;
+  flex: none;
+  isolation: isolate;
+}
+.album .record {
+  overflow: clip;
+  position: absolute;
+  right: 0;
+  top: 4%;
+  width: 63.89%;
+  max-width: none;
+}
+.album .label {
+  inset: 36%;
+}
+.sleeve {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 69.445%;
+  border-radius: 3.6%;
+  padding: 5px;
+  background: linear-gradient(135deg, #e2e7ffa1, #a2aac885, #dbe3ffad);
+  box-shadow:
+    7px 14px 28px #0b0f2a52,
+    inset 0 0 0 1px #ffffff7a;
+  overflow: hidden;
+}
+.sleeve .layer {
+  inset: 1.3%;
+  width: auto;
+  height: auto;
+  border-radius: 2.7%;
+  overflow: hidden;
+  background: #445078;
+}
+.sleeve .art {
+  background: #445078;
+  container-type: inline-size;
+}
+.sleeve .art b {
+  position: absolute;
+  bottom: 7%;
+  left: 7%;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  font-size: 6.4cqw;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.sleeve .art b svg:not(.sky) {
+  width: 8cqw;
+  height: 8cqw;
+}
+.sleeve:after {
+  border-radius: inherit;
+  box-shadow:
+    inset 1px 1px 2px #fff7,
+    inset -2px -2px 3px #1b224336;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, #ffffff15, transparent 50%, #fff1);
+  pointer-events: none;
+}
+.liner {
+  width: 40%;
+}
+.liner h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(29px, 3.2vw, 58px);
+}
+.liner p {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.external a,
+.providers a,
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 550;
+  font-size: 13px;
+  border-radius: 13px;
+  padding: 8px 10px;
+}
+.external a:hover,
+.providers a:hover,
+.jump:hover {
+  background: var(--line);
+}
+.external a svg:not(.sky) {
+  width: 21px;
+  height: 21px;
+  padding: 5px;
+  background: #e33650;
+  border-radius: 50%;
+  color: white;
+}
+.jump {
+  padding: 5px;
+}
+.providers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.providers a,
+.providers button {
+  background: var(--surface);
+  font-size: 14px;
+  min-height: 42px;
+}
+.choices2 {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.actions {
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.album .platter[data-playing="true"] .glint {
+  opacity: 0.84;
+}
+@media (max-width: 1150px) {
+  .studio {
+    gap: 3%;
+    padding: 3%;
+  }
+  .album {
+    width: 51%;
+  }
+  .liner {
+    width: 46%;
+    min-width: 0;
+  }
+  .actions button {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 740px) {
+  .studio {
+    padding: 24px 12px;
+    gap: 20px;
+  }
+  .album {
+    width: 96%;
+    max-width: 460px;
+  }
+  .liner {
+    width: 100%;
+  }
+  .liner h1 {
+    font-size: 24px;
+  }
+  .actions {
+    margin-top: 10px;
+  }
+  .external {
+    margin-top: 8px;
+  }
+  .actions button {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  .external a {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .liner p {
+    font-size: 12px;
+  }
+  .jump {
+    padding: 2px;
+  }
+  form input {
+    font-size: 12px;
+  }
+  .choices2 {
+    margin-top: 6px;
+  }
+  .providers {
+    gap: 4px;
+  }
+  .providers a,
+  .providers button {
+    font-size: 12px;
+  }
+}
+.mini {
+  container-type: inline-size;
+}
+.mini .art {
+  font-size: 0;
+}
+.mini .art svg:not(.sky) {
+  width: 60%;
+  height: 60%;
+}
+.album .label .art {
+  font-size: 0;
+}
+.album .label .art svg:not(.sky) {
+  width: 60%;
+  height: 60%;
+}
+
+.shell.entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 30% 40%, #757ca8aa, transparent 56%),
+    radial-gradient(ellipse at top right, #575f90, transparent 68%), #161f39;
+}
+.entry main {
+  padding: 24px;
+  width: min(100%, 1080px);
+  margin: auto;
+  overflow: visible;
+}
+.entry .account {
+  box-shadow:
+    0 36px 75px #060b282e,
+    inset 0 1px #ffffff1a;
+}
+.guestEntry,
+.loginLink {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 24px;
+}
+.loginLink {
+  margin-left: 10px;
+  flex: none;
+}
+.guestEntry span {
+  justify-content: center;
+  min-height: 44px;
+}
+.album .record {
+  transition: right 0.46s ease;
+}
+.album[data-idle="true"] .record {
+  right: 18.055%;
+}
+.album[data-idle="true"] .sleeve,
+.album[data-idle="true"] .label .layer {
+  display: none;
+}
+.brandLabel {
+  display: none;
+}
+.album[data-idle="true"] .platter {
+  background: #101216 url("/vinyl-grooves.png") center/cover;
+  animation-play-state: paused;
+}
+.album[data-idle="true"] .platter::before,
+.album[data-idle="true"] .platter::after,
+.album[data-idle="true"] .glint {
+  display: none;
+}
+.album[data-idle="true"] .record::after {
+  z-index: 2;
+  opacity: 0.26;
+  background:
+    linear-gradient(
+      129deg,
+      transparent 14%,
+      #679a9e30 27%,
+      #c2d4e013 38%,
+      transparent 48% 65%,
+      #8266a626 79%,
+      transparent 94%
+    ),
+    url("/vinyl-light.png") center/cover;
+}
+.album[data-idle="true"] .label {
+  inset: 32.5%;
+  background: linear-gradient(135deg, #58516f, #14151c);
+  box-shadow: 0 0 0 0.7px #9a9daf8c;
+}
+.album[data-idle="true"] .label::after {
+  display: none;
+}
+.album[data-idle="true"] .brandLabel {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.album .brandLabel svg:not(.sky):first-child {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.lobby .album {
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto 22px;
+}
+.lobby > div:first-child {
+  text-align: center;
+}
+@media (max-width: 740px) {
+  .entry main {
+    padding: 12px;
+  }
+  .identity .album {
+    width: min(220px, 62vw);
+  }
+  .lobby .album {
+    max-width: 185px;
+    margin-bottom: 10px;
+  }
+  .loginLink {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}

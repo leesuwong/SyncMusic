@@ -1,0 +1,444 @@
+[data-motion="off"] *,
+[data-motion="off"] *::after,
+[data-motion="off"] *::before {
+  transition: none !important;
+  animation: none !important;
+}
+[data-motion="off"] button:active {
+  transform: none;
+}
+.person,
+.mytabs,
+.profileActions,
+.mylibrary h3,
+.personalList,
+.prefline,
+.prefnav,
+.prefstatus,
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.person,
+.mylibrary,
+.preferences {
+  padding: clamp(18px, 2.2vw, 34px);
+}
+.person {
+  background: linear-gradient(118deg, #a197ec40, #838cca1f);
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.portrait {
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #d4c4f8, #686ba0);
+  font-size: 30px;
+  font-weight: 700;
+  color: white;
+  box-shadow: 0 7px 12px #12132c20;
+  border: 1px solid #ffffff5e;
+}
+.portrait svg:not(.sky) {
+  width: 30px;
+  height: 30px;
+}
+.profiletext {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 150px;
+}
+.profiletext small,
+.personalList small,
+.prefline small,
+.prefstatus small {
+  margin-top: 5px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.profileActions {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.profileActions button,
+.personalList button,
+.import button {
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.profileActions button span {
+  gap: 7px;
+}
+.mytabs {
+  margin: 20px 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mytabs button {
+  padding: 14px;
+  border-radius: 18px;
+}
+.mytabs b {
+  font-size: 20px;
+  color: var(--accent);
+}
+.mytabs button[aria-pressed="true"],
+.swatch[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #c7c1ff21;
+}
+.mylibrary h3,
+.prefline,
+.prefstatus {
+  justify-content: space-between;
+}
+.mylibrary h3 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+.mylibrary h3 button {
+  font-size: 14px;
+}
+.personalList {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.personalList button {
+  white-space: nowrap;
+  margin-left: auto;
+}
+.accountedit form {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  width: 100%;
+  padding: 24px;
+  align-items: stretch;
+  border: none;
+  outline: none !important;
+  background: transparent;
+}
+.accountedit form label {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 8px;
+  color: white;
+  font-size: 14px;
+}
+.accountedit form input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+}
+.accountedit form p {
+  margin: 0;
+  font-size: 13px;
+  color: #ffced8;
+}
+.accountedit .primary {
+  margin-top: 4px;
+}
+.accountedit h2 {
+  font-size: 20px;
+}
+.prefstatus {
+  font-weight: 600;
+  font-size: 19px;
+}
+.prefstatus small {
+  font-size: 13px;
+}
+.prefnav {
+  gap: 5px;
+  flex-wrap: wrap;
+  background: var(--deep);
+  padding: 5px;
+  border-radius: 16px;
+  margin: 22px 0;
+}
+.prefnav button {
+  flex: 1;
+}
+.preferences fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.preferences h3 {
+  margin: 6px 0 16px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 20px;
+  gap: 12px;
+}
+.swatches .swatch {
+  padding: 9px 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+.swatch > span {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  text-align: left;
+  min-height: 0;
+}
+.swatch span > div {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 6%;
+  padding: 10px 7%;
+  height: 75px;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 20% 0%, var(--light), transparent 90%),
+    var(--base);
+}
+.swatch [data-theme="Midnight"] {
+  --light: #59628d;
+  --base: #161f39;
+  --surface: #ffffff16;
+  --line: #ffffff33;
+}
+.swatch i {
+  width: 18%;
+  height: 100%;
+  border-radius: 6px;
+  background: #ffffff24;
+  border: 1px solid #ffffff33;
+}
+.swatch i:nth-child(2) {
+  flex: 1;
+  height: 75%;
+}
+.swatch i:last-child {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.swatch [data-theme="Midnight"] i:last-child {
+  background: #d3c9ff;
+}
+.prefline {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 550;
+}
+.prefline > div {
+  flex: 1;
+}
+.prefline input[type="range"] {
+  width: 26%;
+  max-width: 220px;
+}
+.prefline select {
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: var(--base);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font: inherit;
+}
+.prefline b {
+  font-size: 14px;
+  min-width: 38px;
+  text-align: right;
+}
+.preferences .switch {
+  width: 46px;
+  min-height: 40px;
+  padding: 0 4px;
+  border-radius: 22px;
+  background: transparent;
+}
+.switch:before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-radius: 20px;
+  background: #898ca580;
+  border: 1px solid var(--line);
+}
+.switch i {
+  width: 20px;
+  height: 20px;
+  position: relative;
+  transition: transform 0.18s;
+  background: white;
+  box-shadow: 0 1px 4px #060b3733;
+}
+.switch[aria-checked="true"]:before {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] i {
+  transform: translateX(18px);
+  background: var(--base);
+}
+.import {
+  padding-bottom: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.roomToast {
+  position: fixed;
+  right: 22px;
+  bottom: 134px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  padding: 15px 18px;
+  z-index: 80;
+  max-width: 85vw;
+  box-shadow: 0 12px 42px #10172e45;
+  overflow-wrap: anywhere;
+}
+.roomToast:hover:enabled {
+  background: var(--base);
+  filter: brightness(1.2);
+}
+@media (max-width: 740px) {
+  .person {
+    gap: 12px;
+  }
+  .portrait {
+    width: 52px;
+    height: 52px;
+    font-size: 23px;
+  }
+  .mytabs {
+    gap: 6px;
+    margin: 12px 0;
+  }
+  .mytabs button {
+    padding: 12px 4px;
+    font-size: 12px;
+  }
+  .mytabs button span {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .mytabs b {
+    font-size: 16px;
+  }
+  .profileActions button,
+  .import button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .profileActions svg:not(.sky) {
+    width: 17px;
+  }
+  .prefnav button {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  .prefnav button span {
+    gap: 6px;
+  }
+  .prefnav svg:not(.sky) {
+    width: 16px;
+  }
+  .swatches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .swatches .swatch {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .swatch > span {
+    gap: 5px;
+  }
+  .swatch span > div {
+    height: 56px;
+  }
+  .swatch span svg:not(.sky) {
+    width: 15px;
+  }
+  .prefline {
+    font-size: 14px;
+  }
+  .prefline small {
+    font-size: 12px;
+  }
+  .mylibrary h3 {
+    font-size: 16px;
+  }
+  .prefline select {
+    max-width: 130px;
+  }
+  .import {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch[aria-checked="true"] i {
+    left: 18px;
+  }
+}
+@media (max-height: 800px) {
+  aside nav {
+    padding-bottom: 12px;
+    gap: 3px;
+  }
+  aside nav strong {
+    height: 76px;
+    margin-bottom: 6px;
+  }
+  aside nav small {
+    margin: 15px 16px 5px;
+  }
+  aside nav button span {
+    min-height: 42px;
+  }
+  .title {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 740px) {
+  .mypage .person {
+    position: relative;
+  }
+  .mypage .profileActions button:last-child {
+    position: absolute;
+    right: 12px;
+    top: 20px;
+    border: 0;
+    background: none;
+  }
+  .mypage .profiletext {
+    padding-right: 32px;
+  }
+  .mypage .profileActions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .mypage .profileActions button {
+    padding: 0 3px;
+  }
+  .mypage .profileActions button:not(:last-child) svg {
+    display: none;
+  }
+  .mypage .profileActions span {
+    white-space: nowrap;
+    font-size: clamp(11px, 3.2vw, 13px);
+  }
+}
+
+@media (max-width: 1120px) {
+  .mytabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

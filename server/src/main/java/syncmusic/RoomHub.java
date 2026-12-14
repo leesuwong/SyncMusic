@@ -1,0 +1,256 @@
+package syncmusic;
+
+import com.fasterxml.jackson.databind.*;
+import java.io.IOException;
+import java.util.*;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.*;
+import org.springframework.web.socket.*;
+import org.springframework.web.socket.config.annotation.*;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import syncmusic.online.AudiusClient; import org.springframework.jdbc.core.JdbcTemplate;
+
+@Configuration(proxyBeanMethods=false)
+@EnableWebSocket
+@EnableScheduling
+public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer {
+    private final ObjectMapper json;
+    private final JdbcTemplate db;
+    private final Map<String,Room> rooms=new LinkedHashMap<>();
+    private final Map<String,Peer> peers=new HashMap<>();
+    private final Map<String,Member> tickets=new HashMap<>();
+    RoomHub(ObjectMapper json,JdbcTemplate db){this.json=json;this.db=db;}
+    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){
+        registry.addHandler(this,"/ws/listen");
+    }
+    static String uid(){return UUID.randomUUID().toString();}
+    static long now(){return System.currentTimeMillis();}
+    static void check(boolean ok,String msg){if(!ok)throw new IllegalArgumentException(msg);}
+    static String field(JsonNode n,String key,int size){
+        String s=n.path(key).asText("").strip();
+        check(!s.isBlank()&&s.codePointCount(0,s.length())<=size,"입력 길이를 확인하세요.");
+        return s;
+    }
+    record Song(String url,String name,String artist,String cover,long duration,long key){}
+    record Chat(String id,String name,String text,long at){}
+    record Person(String id,String name,boolean online){}
+    record Summary(String id,String title,int count){}
+    static class Peer {
+        final WebSocketSession socket;
+        Member member;
+        long seen=now(),window=now();int requests;
+        Peer(WebSocketSession socket){this.socket=socket;}
+    }
+    static class Member {
+        final String id,name; String proof;
+        final Room room;
+        Peer peer;
+        long lost;
+        Member(String name,Room room){this(uid(),name,room);} Member(String id,String name,Room room){this.id=id;this.name=name;this.room=room;}
+    }
+    static class Room {
+        final String id,title;long saved;
+        final List<Member> members=new ArrayList<>();
+        final List<Song> queue=new ArrayList<>();
+        final List<Chat> messages=new ArrayList<>();
+        Member host;
+        boolean all,playing,counted;
+        int index=-1;
+        long pos,base;
+        String token=uid();
+        Room(String title){this(uid(),title);} Room(String id,String title){this.id=id;this.title=title;}
+        long position(){return pos+(playing?Math.max(0,now()-base):0);}
+        Song song(){return index<0?null:queue.get(index);}
+        void choose(int i,boolean play){index=i;pos=0;base=now();playing=play&&i>=0;token=uid();counted=false;}
+        void advance(){if(index+1<queue.size())choose(index+1,true);else choose(index,false);}
+    }
+    @Override public synchronized void afterConnectionEstablished(WebSocketSession ws){
+        ws.setTextMessageSizeLimit(8192);
+        Peer p=new Peer(ws); peers.put(ws.getId(),p);lobby(p);
+    }
+    private void send(Peer p,Object value){
+        if(p==null||!p.socket.isOpen())return;
+        try{p.socket.sendMessage(new TextMessage(json.writeValueAsString(value)));}
+        catch(IOException|IllegalStateException ex){try{p.socket.close();}catch(IOException ignored){}}
+    }
+    void lobby(Peer p){
+        send(p,Map.of("type","rooms","list",rooms.values().stream().map(r->new Summary(r.id,r.title,r.members.size())).toList()));
+    }
+    void listings(){for(Peer p:List.copyOf(peers.values()))if(p.member==null)lobby(p);}
+    record SavedMember(String id,String name,String proof){}
+    record Snapshot(String id,String title,String host,List<SavedMember> members,List<Song> queue,List<Chat> messages,
+                    boolean all,int index,long position,String token,boolean counted){}
+    private void save(Room r){
+        try{
+            Snapshot copy=new Snapshot(r.id,r.title,r.host.id,
+                r.members.stream().map(m->new SavedMember(m.id,m.name,m.proof)).toList(),
+                r.queue,r.messages,r.all,r.index,r.position(),r.token,r.counted);
+            String value=json.writeValueAsString(copy);
+            long time=now();
+            if(r.saved==0)db.update("INSERT INTO sm8_room(id,snapshot_data,saved_ms) VALUES(?,?,?)",r.id,value,time);
+            else db.update("UPDATE sm8_room SET snapshot_data=?,saved_ms=? WHERE id=?",value,time,r.id);
+            r.saved=time;
+        }catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw new IllegalStateException("Room snapshot serialization failed",ex);}
+    }
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public synchronized void restore(){
+        long cutoff=now()-300000;
+        db.update("DELETE FROM sm8_room WHERE saved_ms<?",cutoff);
+        db.query("SELECT snapshot_data,saved_ms FROM sm8_room WHERE saved_ms>=?",(org.springframework.jdbc.core.RowCallbackHandler)rs->{
+            try{
+                Snapshot snap=json.readValue(rs.getString(1),Snapshot.class);
+                Room r=new Room(snap.id,snap.title);r.saved=rs.getLong(2);
+                r.index=snap.index;r.queue.addAll(snap.queue);r.messages.addAll(snap.messages);
+                r.pos=snap.position;r.token=snap.token;r.counted=snap.counted;r.all=snap.all;
+ Song selected=r.song();
+ if(r.queue.removeIf(song->song.url.startsWith("demo:"))){
+ int index=r.queue.indexOf(selected);
+ if(index<0)r.choose(r.queue.isEmpty()?-1:0,false);else r.index=index;
+ }
+                for(SavedMember saved:snap.members){
+                    Member m=new Member(saved.id,saved.name,r);m.proof=saved.proof;m.lost=now();
+                    if(m.id.equals(snap.host))r.host=m;
+                    r.members.add(m);tickets.put(m.proof,m);
+                }
+                rooms.put(r.id,r);
+            }catch(IOException ex){throw new java.sql.SQLException("Invalid room snapshot",ex);}
+        },cutoff);
+    }
+    void broadcast(Room r){
+        save(r);
+        var data=new HashMap<String,Object>();
+        data.put("type","state");data.put("id",r.id);data.put("title",r.title);
+        data.put("host",r.host.id);data.put("all",r.all);
+        data.put("members",r.members.stream().map(m->new Person(m.id,m.name,m.peer!=null)).toList());
+        data.put("messages",r.messages);data.put("queue",r.queue);data.put("index",r.index);
+        data.put("pos",r.pos);data.put("base",r.base);data.put("playing",r.playing);data.put("token",r.token);
+        data.put("now",now());
+        for(Member m:r.members)send(m.peer,data);
+    }
+    void attach(Peer p,Member m){
+        if(m.peer!=null&&m.peer!=p){m.peer.member=null;send(m.peer,Map.of("type","left"));}
+        if(m.proof!=null)tickets.remove(m.proof);String ticket=uid();m.proof=CollectionApi.key(ticket);m.peer=p;p.member=m;tickets.put(m.proof,m);
+        send(p,Map.of("type","joined","me",m.id,"ticket",ticket));
+        broadcast(m.room);listings();
+    }
+    void leave(Member m){
+        Room r=m.room;r.members.remove(m);tickets.remove(m.proof);
+        if(m.peer!=null){m.peer.member=null;send(m.peer,Map.of("type","left"));m.peer=null;}
+        if(r.members.isEmpty()){rooms.remove(r.id);db.update("DELETE FROM sm8_room WHERE id=?",r.id);}
+        else{
+            if(r.host==m)r.host=r.members.stream().filter(x->x.peer!=null).findFirst().orElse(r.members.get(0));
+            broadcast(r);
+        }
+        listings();
+    }
+    @Override public synchronized void afterConnectionClosed(WebSocketSession ws,CloseStatus status){
+        Peer p=peers.remove(ws.getId());if(p==null||p.member==null)return;
+        Member m=p.member;m.peer=null;m.lost=now();broadcast(m.room);
+    }
+    @Scheduled(fixedDelay=400)
+    public synchronized void tick(){
+        for(Peer p:List.copyOf(peers.values()))if(now()-p.seen>85000)try{p.socket.close();}catch(IOException ignored){}
+        for(Member m:List.copyOf(tickets.values()))if(m.peer==null&&now()-m.lost>45000)leave(m);
+        for(Room r:rooms.values()){
+            if(r.playing&&r.position()>=r.song().duration){r.advance();broadcast(r);}
+            else if(now()-r.saved>(r.playing?3000:60000))save(r);
+        }
+    }
+    @Override protected synchronized void handleTextMessage(WebSocketSession ws,TextMessage message){
+        Peer p=peers.get(ws.getId());if(p==null)return;
+        try{
+            p.seen=now();if(p.seen-p.window>1000){p.window=p.seen;p.requests=0;}
+            check(++p.requests<=24,"잠시 후 다시 시도하세요.");
+            JsonNode n=json.readTree(message.getPayload());
+            String op=field(n,"op",20);
+            if(op.equals("ping")){send(p,Map.of("type","pong","sent",n.path("sent").asLong(),"now",now()));return;}
+            if(p.member==null){
+                if(op.equals("resume")){
+                    Member old=tickets.get(CollectionApi.key(n.path("ticket").asText()));
+                    if(old==null){send(p,Map.of("type","left"));lobby(p);}else attach(p,old);
+                    return;
+                }
+                check(op.equals("create")||op.equals("join"),"먼저 방에 입장하세요.");
+                String name=field(n,"name",18);
+                Room r;
+                if(op.equals("create")){
+                    check(rooms.size()<50,"방 수 제한에 도달했습니다.");
+                    r=new Room(field(n,"title",40));rooms.put(r.id,r);
+                }else{
+                    r=rooms.get(n.path("id").asText());check(r!=null,"종료된 방입니다.");
+                    check(r.members.size()<20,"방이 가득 찼습니다.");
+                    check(r.members.stream().noneMatch(m->m.name.equalsIgnoreCase(name)),"이미 사용 중인 닉네임입니다.");
+                }
+                Member m=new Member(name,r);r.members.add(m);if(r.host==null)r.host=m;attach(p,m);return;
+            }
+            Member m=p.member;Room r=m.room;
+            if(op.equals("leave")){leave(m);return;}
+            if(op.equals("chat")){
+                String text=field(n,"text",1000);
+                r.messages.add(new Chat(m.id,m.name,text,now()));
+                if(r.messages.size()>500)r.messages.remove(0);
+                broadcast(r);send(p,Map.of("type","ack"));return;
+            }
+            if(op.equals("started")){
+                if(!r.playing||r.counted||!r.token.equals(n.path("token").asText()))return;
+                if(r.song().key>0){
+                    try{db.update("INSERT INTO sm4_play(token,owner_key,song_id,played_ms) VALUES(?,?,?,?)",
+                        r.token,CollectionApi.key("room:"+r.id),r.song().key,now());}catch(DuplicateKeyException ignored){}
+                }
+                r.counted=true;save(r);return;
+            }
+            int i=n.path("index").asInt(-1);
+            if(op.equals("control")){
+                check(m==r.host,"방장만 권한을 변경할 수 있습니다.");r.all=n.path("all").asBoolean();
+            }else if(op.equals("add")){
+                check(r.queue.size()<40,"공유 목록은 40곡까지 가능합니다.");
+                String url=field(n,"url",100);
+                check(r.queue.stream().noneMatch(s->s.url.equals(url)),"이미 추가된 곡입니다.");
+                Song song=lookup(url);r.queue.add(song);
+                if(r.index<0)r.choose(0,false);
+            }else{
+                check(m==r.host||r.all,"방장만 재생과 목록을 제어할 수 있습니다.");
+                check(r.song()!=null,"먼저 음악을 추가하세요.");
+                check(r.token.equals(n.path("token").asText()),"곡이 변경되었습니다. 다시 시도하세요.");
+                switch(op){
+                    case "play" -> {if(!r.playing){r.base=now();r.playing=true;}}
+                    case "pause" -> {r.pos=r.position();r.playing=false;}
+                    case "seek" -> {r.pos=Math.max(0,Math.min(r.song().duration-1,n.path("pos").asLong()));r.base=now();}
+                    case "choose","remove","move" -> {
+                        check(i>=0&&i<r.queue.size()&&r.queue.get(i).url.equals(n.path("url").asText()),"목록이 변경되었습니다.");
+                        if(op.equals("choose"))r.choose(i,true);
+                        else if(op.equals("remove")){
+                            r.queue.remove(i);if(i==r.index)r.choose(Math.min(i,r.queue.size()-1),r.playing);else if(i<r.index)r.index--;
+                        }else{
+                            int j=n.path("to").asInt(-1);check(j>=0&&j<r.queue.size(),"순서 오류");
+                            Song current=r.song();r.queue.add(j,r.queue.remove(i));r.index=r.queue.indexOf(current);
+                        }
+                    }
+                    default -> throw new IllegalArgumentException("지원하지 않는 동작입니다.");
+                }
+            }
+            broadcast(r);
+        }catch(IllegalArgumentException e){send(p,Map.of("type","error","text",e.getMessage()));}
+        catch(Exception e){org.slf4j.LoggerFactory.getLogger(RoomHub.class).warn("Room action failed: {}",e.getClass().getSimpleName());send(p,Map.of("type","error","text","요청을 처리하지 못했습니다."));}
+    }
+    private final Map<String,Song> catalog=new LinkedHashMap<>();
+    synchronized void register(List<AudiusClient.Result> rows){
+        for(var item:rows){
+            var s=item.song();String url="/api/stream/"+s.externalId();
+            catalog.put(url,new Song(url,s.title(),s.artist(),item.cover().startsWith("https://")?item.cover():null,s.durationMs(),0));
+        }
+        while(catalog.size()>3000)catalog.remove(catalog.keySet().iterator().next());
+    }
+    private Song lookup(String url){
+
+        Song s=catalog.get(url);check(s!=null,"방에서 공개 곡을 다시 검색하세요.");
+        try{db.update("INSERT INTO sm4_song(src,title,artist,art,public_track) VALUES(?,?,?,?,TRUE)",url,s.name,s.artist,s.cover);}
+        catch(DuplicateKeyException ignored){}
+        long key=db.queryForObject("SELECT id FROM sm4_song WHERE src=?",Long.class,url);
+        return new Song(url,s.name,s.artist,s.cover,s.duration,key);
+    }
+}
+
+

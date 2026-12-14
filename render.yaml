@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: syncmusic-web-beta
+    runtime: docker
+    plan: free
+    branch: web-beta
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"

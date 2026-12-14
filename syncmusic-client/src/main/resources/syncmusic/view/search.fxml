@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.layout.VBox?>
-<fx:root type="VBox" xmlns:fx="http://javafx.com/fxml/1" minHeight="0" styleClass="page">
- <VBox fx:id="content" spacing="24" minHeight="0" VBox.vgrow="ALWAYS" />
-</fx:root>

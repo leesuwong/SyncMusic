@@ -1,0 +1,262 @@
+.shelf {
+  padding: 22px 26px;
+}
+.shelfhead,
+.songtools,
+.musicrow,
+.folder,
+.nowline,
+.editor h2,
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shelfhead,
+.editor h2 {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.shelf p,
+.editor p {
+  opacity: 0.8;
+  margin: 30px 0;
+  overflow-wrap: anywhere;
+}
+.shelf h3 {
+  overflow-wrap: anywhere;
+}
+.shelfhead button {
+  white-space: nowrap;
+}
+.musicrows,
+.folders {
+  margin: 16px 0;
+}
+.musicrow,
+.folder {
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+  gap: 3px;
+}
+.musicrow b {
+  width: 28px;
+  text-align: center;
+  color: var(--accent);
+}
+.musicrow > small {
+  min-width: 40px;
+  text-align: center;
+}
+.musicrow[data-current="true"] .playrow,
+.folder[data-selected="true"] {
+  color: var(--accent);
+}
+.musicrow button,
+.folder button,
+.songtools button {
+  padding: 0 9px;
+}
+.musicrow .playrow,
+.folder > button {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.musicrow .playrow span,
+.folder > button span {
+  justify-content: start;
+}
+.musicrow .playrow span > div,
+.folder span > div,
+.musicrow small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.playrow i {
+  position: relative;
+  border-radius: 10px;
+  flex: none;
+  overflow: hidden;
+  width: 46px;
+  height: 46px;
+}
+.playrow img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.playrow span > svg,
+.folder span > svg:last-child {
+  margin-left: auto;
+}
+.songtools {
+  gap: 0;
+}
+.songtools > button[aria-pressed="true"] {
+  background: none;
+  box-shadow: none;
+  color: #ffadc9;
+}
+.panel button.danger,
+.danger {
+  color: #ffb7c6;
+  border-top: 1px solid var(--line);
+}
+.panel {
+  max-height: 80dvh;
+  overflow: auto;
+  z-index: 100;
+}
+.panel button span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.compact .musicrow {
+  padding: 3px 0;
+  font-size: 13px;
+}
+.compact .playrow i {
+  width: 34px;
+  height: 34px;
+}
+.compact .playrow {
+  padding: 0;
+}
+.compact .musicrow svg:not(.sky) {
+  width: 16px;
+}
+.nowline {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  min-height: 42px;
+}
+.nowline .eyebrow {
+  margin-right: auto;
+}
+.shelf .primary,
+.editor .primary {
+  background: var(--ink);
+  color: var(--base);
+}
+.editor {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  min-height: 0;
+  height: fit-content;
+  max-height: 85dvh;
+  width: min(400px, 92vw);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 25px 70px #08091b66;
+  background: #293353;
+  color: white;
+  --ink: white;
+  --base: #293353;
+  --line: #ffffff26;
+  --accent: #cccaff;
+}
+.editor > div {
+  padding: 22px;
+}
+.editor button {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+.editor input {
+  background: #ffffff12;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 100%;
+}
+.editor .primary,
+.editor .danger {
+  margin-top: 22px;
+  width: 100%;
+}
+.editor .pick {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.editor .pick span {
+  justify-content: start;
+}
+.warning {
+  position: fixed;
+  bottom: 128px;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 92vw;
+  background: #222b4b;
+  color: white;
+  border-radius: 14px;
+  padding: 12px 16px;
+  z-index: 200;
+}
+.warning button {
+  padding: 6px;
+}
+.song .songtools .panel button {
+  width: 100%;
+}
+@media (max-width: 740px) {
+  .shelf {
+    padding: 12px;
+  }
+  .musicrow button,
+  .songtools button,
+  .song .songtools button {
+    padding: 0 4px;
+  }
+  .musicrow,
+  .song {
+    gap: 0;
+    font-size: 13px;
+  }
+  .musicrow svg:not(.sky),
+  .song svg:not(.sky) {
+    width: 17px;
+  }
+  .musicrow .playrow span {
+    gap: 6px;
+  }
+  .musicrow .playrow i {
+    width: 30px;
+    height: 30px;
+  }
+  .musicrow .playrow span > svg,
+  .song .listen span > svg {
+    display: none;
+  }
+  .musicrow b {
+    width: 20px;
+  }
+  .musicrow > small {
+    min-width: 28px;
+  }
+  .song .songtools .panel button span {
+    font-size: 13px;
+  }
+  .nowline {
+    justify-content: center;
+  }
+  .nowline .eyebrow {
+    margin-right: 0;
+  }
+  .shelfhead button {
+    padding: 0 8px;
+  }
+  .song .listen i {
+    width: 28px;
+    height: 28px;
+  }
+  .musicrow .panel button,
+  .song .panel button {
+    padding: 0 10px;
+  }
+}

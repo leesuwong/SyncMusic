@@ -1,16 +1,20 @@
-FROM maven:3.9.9-eclipse-temurin-17 AS build
-WORKDIR /build
-COPY . .
-RUN mvn -B -ntp -pl syncmusic-server -am -DskipTests package
+FROM node:24-bookworm-slim AS ui
+WORKDIR /build/web
+COPY web/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-17 AS api
+WORKDIR /build/server
+COPY server/ ./
+COPY --from=ui /build/web/dist /build/web/dist
+RUN mvn -B -ntp package
 
 FROM eclipse-temurin:17-jre-jammy
-RUN groupadd --system syncmusic && useradd --system --gid syncmusic --home-dir /app syncmusic
 WORKDIR /app
-COPY --from=build /build/syncmusic-server/target/syncmusic-server-2.0.0.jar server.jar
-COPY --from=build /build/syncmusic-server/target/lib ./lib
-RUN mkdir /app/logs && chown -R syncmusic:syncmusic /app
-USER syncmusic
-EXPOSE 5555 5556
-HEALTHCHECK --interval=20s --timeout=5s --start-period=30s CMD ["java","-cp","server.jar:lib/*","syncmusic.bootstrap.HealthProbe"]
-ENTRYPOINT ["java","-cp","server.jar:lib/*"]
-CMD ["syncmusic.ServerMain","5555","0.0.0.0"]
+COPY --from=api /build/server/target/syncmusic-web-2.0.0.jar /app/app.jar
+USER 10001:10001
+ENV SPRING_PROFILES_ACTIVE=render
+EXPOSE 10000
+ENTRYPOINT ["java","-Xms48m","-Xmx240m","-XX:ActiveProcessorCount=2","-jar","/app/app.jar"]
