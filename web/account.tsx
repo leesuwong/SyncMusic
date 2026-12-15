@@ -507,7 +507,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
               <small>
                 {a.status?.mailConfigured
                   ? "게스트 기록과 회원 보관함은 별도로 유지됩니다."
-                  : "무료 테스트는 게스트로 이용하세요. 서버가 절전 상태에 들어가거나 재시작되면 기록이 사라집니다."}
+                  : "신규 가입과 비밀번호 재설정은 준비 중입니다. 기존 계정으로 로그인하거나 게스트로 계속하세요."}
               </small>
             )}
           </>

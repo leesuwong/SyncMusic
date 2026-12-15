@@ -18,12 +18,14 @@ public class Accounts {
     private final UserDAO users;
     private final SecureRandom random=new SecureRandom();
     private final EmailService email;
-    private final SmtpMail mail;
+    private final VerificationMail mail;
     private final Map<String,ArrayDeque<Long>> limits=new HashMap<>();
     private static final String COOKIE="sm6";
-    public Accounts(UserDAO users){
+    public Accounts(UserDAO users, org.springframework.core.env.Environment env){
         this.users=users;
-        mail=new SmtpMail(System.getenv());
+        boolean temporary = env.acceptsProfiles(org.springframework.core.env.Profiles.of("render"))
+            && env.getRequiredProperty("spring.datasource.url").startsWith("jdbc:h2:mem:");
+        mail=new VerificationMail(System.getenv(), !temporary);
         email=new EmailService(users,mail,bytes(),System::currentTimeMillis,id->{});
     }
     private byte[] bytes(){byte[] b=new byte[32];random.nextBytes(b);return b;}
