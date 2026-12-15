@@ -373,3 +373,10 @@
 .addShared .songSources {gap:4px; flex-wrap:wrap; margin-bottom:10px}
 .songSources button[aria-pressed=true]{background:var(--accent);color:#161f39}
 .addShared select{width:100%;padding:10px;border-radius:10px;background:#293452;color:white;border:1px solid #ffffff40}
+
+.addShared .songSources button{min-height:42px;flex:1 0 auto;padding:0 10px}
+.addShared .candidate span{white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media(max-width:480px){
+  .addShared .songSources button{font-size:13px;padding:0 6px}
+  .addShared select{font-size:16px;min-height:44px}
+}

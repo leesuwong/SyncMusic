@@ -66,7 +66,10 @@ export function useRoom(deck: Deck, visible: boolean) {
   const source = useRef(""),
     latest = useRef<State | null>(null),
     enabled = useRef(false),
-    blocked = useRef(false);
+    blocked = useRef(false),
+    awaitingState = useRef(false),
+    stalledAt = useRef(0),
+    lastTime = useRef(-1);
   const [resume, restoring] = useState(!!sessionStorage.getItem(ticket));
   const active = visible || !!room || resume;
   function send(op: string, fields: object = {}) {
@@ -80,6 +83,8 @@ export function useRoom(deck: Deck, visible: boolean) {
   }
   function stop() {
     enabled.current = false;
+    stalledAt.current = 0;
+    lastTime.current = -1;
     listen(false);
     shared.current?.pause();
     spin(false);
@@ -93,12 +98,18 @@ export function useRoom(deck: Deck, visible: boolean) {
     listen(true);
     align();
   }
+  function playbackFailure(message: string) {
+    stop();
+    source.current = "";
+    blocked.current = true;
+    warn(message);
+  }
   function align() {
     const r = latest.current,
       a = shared.current;
     if (
       !a ||
-      !enabled.current ||
+      !enabled.current || awaitingState.current ||
       !r ||
       socket.current?.readyState !== WebSocket.OPEN
     )
@@ -112,14 +123,35 @@ export function useRoom(deck: Deck, visible: boolean) {
       a.pause();
       if (a.src.startsWith("blob:")) URL.revokeObjectURL(a.src);
       source.current = r.token;
+      lastTime.current = -1;
+      stalledAt.current = 0;
+      a.playbackRate = 1;
       blocked.current = false;
       a.src = song.url;
     }
     const pos = stamp(r, offset.current) / 1000;
+    const now = performance.now();
+    if (!r.playing || a.currentTime !== lastTime.current) {
+      lastTime.current = a.currentTime;
+      stalledAt.current = now;
+    } else if (now - stalledAt.current > 12000) {
+      playbackFailure("공유 음원이 멈췄어요. 연결을 확인하고 듣기 시작을 다시 눌러 주세요.");
+      return;
+    }
     if (a.readyState > 0) {
       const drift = pos - a.currentTime;
-      if (Math.abs(drift) > (r.playing ? 0.24 : 0.035))
-        a.currentTime = Math.min(a.duration || pos, pos);
+      if (!a.seeking && Math.abs(drift) > (r.playing ? 0.24 : 0.035)) {
+        const target = Math.min(a.duration || pos, pos);
+        let available = false;
+        for (let i = 0; i < a.seekable.length; i++) {
+          if (a.seekable.start(i) <= target && target <= a.seekable.end(i)) available = true;
+        }
+        if (available) a.currentTime = target;
+        else if (a.readyState >= 3 && Math.abs(drift) > 0.5) {
+          playbackFailure("이 음원은 현재 재생 위치로 이동할 수 없어요. 듣기 시작을 다시 누르거나 다른 곡을 선택하세요.");
+          return;
+        }
+      }
       a.playbackRate =
         r.playing && Math.abs(drift) > 0.045 && Math.abs(drift) < 0.24
           ? 1 + drift * 0.2
@@ -127,6 +159,7 @@ export function useRoom(deck: Deck, visible: boolean) {
     }
     if (!r.playing) {
       if (!a.paused) a.pause();
+      a.playbackRate = 1;
       return;
     }
     if (a.paused && !blocked.current && !a.ended) {
@@ -153,14 +186,14 @@ export function useRoom(deck: Deck, visible: boolean) {
     const a = shared.current!,
       personal = deck.audio.current!;
     function heard() {
-      if (!enabled.current) {
+      if (!enabled.current || awaitingState.current || !latest.current?.playing) {
         a.pause();
         return;
       }
       markHeard(source.current);
       spin(true);
       align();
-      send("started", { token: source.current });
+      if (enabled.current) send("started", { token: source.current });
     }
     function still() {
       spin(false);
@@ -221,13 +254,13 @@ export function useRoom(deck: Deck, visible: boolean) {
         }, 4000);
       };
       ws.onmessage = (e) => {
-        if (closed) return;
+        if (closed || ws !== socket.current) return;
         last = Date.now();
         const m = JSON.parse(e.data);
         switch (m.type) {
           case "pong": {
             const rtt = last - m.sent;
-            if (rtt <= best.current + 12) {
+            if (rtt >= 0 && (rtt <= best.current + 12 || (rtt < 1000 && Math.abs(m.now - last + rtt/2 - offset.current) > 1000))) {
               offset.current = m.now - last + rtt / 2;
               best.current = Math.min(rtt, best.current);
             }
@@ -242,6 +275,7 @@ export function useRoom(deck: Deck, visible: boolean) {
             warn("");
             break;
           case "state":
+            awaitingState.current = false;
             latest.current = m;
             setRoom(m);
             restoring(false);
@@ -273,6 +307,8 @@ export function useRoom(deck: Deck, visible: boolean) {
         if (closed) return;
         online(false);
         wait(false);
+        awaitingState.current = true;
+        lastTime.current = -1;
         shared.current?.pause();
         timer = window.setTimeout(connect, Math.min(8000, 500 * 2 ** retry++));
       };
