@@ -1,3 +1,4 @@
+import { useCollection } from "./collection";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import {
   Users,
@@ -606,9 +607,32 @@ function Conversation({ h, r }: Props) {
   );
 }
 function Queue({ h, r }: Props) {
+  const {data, error} = useCollection();
+  const [source, setSource] = useState("search");
+  const [list, setList] = useState("");
+  const [pending, setPending] = useState("");
+  const [notice, setNotice] = useState("");
+  const folder = data.lists.find(f=>f.id===list) ?? data.lists[0];
+  const saved = source==="likes" ? data.likes : folder?.songs ?? [];
+  const shared = saved.filter(x=>/^\/api\/stream\/[a-z0-9]+$/i.test(x.url));
+  const currentRoom = useRef(r.id);
+  currentRoom.current = r.id;
+  useEffect(()=>()=>{currentRoom.current=""},[]);
+  async function addSaved(x: Song){
+    setPending(x.url);
+    setNotice("");
+    try {
+      const res=await fetch("/api/room-track/"+x.url.split("/").pop(),{
+        method:"POST",headers:{"X-SyncMusic":"web"}
+      });
+      if(!res.ok) throw Error();
+      if(currentRoom.current===r.id) h.send("add",{url:x.url});
+    } catch {setNotice("이 곡을 불러오지 못했어요. 잠시 후 다시 시도하세요.")}
+    finally {setPending("")}
+  }
   const s = useSearch(),
     [q, type] = useState(""),
-    [show, toggle] = useState(false);
+    [show, toggle] = useState(!r.queue.length);
   const can = h.connected && (r.host === h.me || r.all);
   return (
     <section className="glass communal">
@@ -622,8 +646,26 @@ function Queue({ h, r }: Props) {
           </span>
         </button>
       </h3>
-      {(show || !r.queue.length) && (
+      {show && (
         <div className="addShared">
+          <div className="songSources">
+            {["검색","좋아요","플레이리스트"].map((label,i)=>{
+              const value=["search","likes","lists"][i];
+              return <button key={value} aria-pressed={source===value} onClick={()=>{setSource(value);setNotice("")}}>{label}</button>
+            })}
+          </div>
+          {source!=="search" ? <>
+            {source==="lists" && folder && <select aria-label="플레이리스트 선택" value={folder.id} onChange={e=>setList(e.target.value)}>
+              {data.lists.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>}
+            <small role="status">{notice || error || (saved.length!==shared.length ? "개인 파일은 공유할 수 없어 공개 곡만 표시해요." : !shared.length ? "저장한 곡이 없어요." : "곡을 누르면 공유 재생목록에 추가돼요.")}</small>
+            {shared.map(x=>{
+              const added=r.queue.some(y=>y.url===x.url);
+              return <button className="candidate" key={x.url} disabled={!!pending||added||!h.connected} onClick={()=>addSaved(x)}>
+                <span>{added?"추가됨":pending===x.url?"확인 중…":<Plus/>} {x.name} · {x.artist}</span>
+              </button>
+            })}
+          </> : <>
           <div>
             <input
               placeholder="Audius 곡 검색"
@@ -664,6 +706,7 @@ function Queue({ h, r }: Props) {
               </span>
             </button>
           ))}
+          </> }
         </div>
       )}
       {r.queue.map((item, i) => {

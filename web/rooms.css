@@ -369,3 +369,7 @@
     min-height: 0;
   }
 }
+
+.addShared .songSources {gap:4px; flex-wrap:wrap; margin-bottom:10px}
+.songSources button[aria-pressed=true]{background:var(--accent);color:#161f39}
+.addShared select{width:100%;padding:10px;border-radius:10px;background:#293452;color:white;border:1px solid #ffffff40}

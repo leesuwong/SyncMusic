@@ -26,6 +26,15 @@ public class Web {
         var rows=client.results(q); CollectionApi.cache(session,rows);rooms.register(rows); return rows;
     }
 
+    @PostMapping("/room-track/{id}")
+    void prepare(@PathVariable String id) throws IOException {
+        if(!rooms.known("/api/stream/"+id)){
+            var song=client.track(id);
+            if(!id.equals(song.externalId())) throw new IllegalArgumentException();
+            rooms.registerSaved(song);
+        }
+    }
+
     @GetMapping("/stream/{id}")
     ResponseEntity<Void> play(@PathVariable String id) throws IOException {
         client.track(id);
@@ -94,5 +103,3 @@ public class Web {
         }
     }
 }
-
-

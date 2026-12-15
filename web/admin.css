@@ -1,0 +1,22 @@
+.ops{height:100dvh;overflow:auto;color:#fafaff;background:radial-gradient(ellipse at 90% 0,#525a92,transparent 67%),linear-gradient(125deg,#10162d,#252b50)}
+.ops main{width:min(94%,1080px);margin:auto;padding:32px 0 80px}
+.ops nav,.ops header,.ops button,.opsRow,.ops footer{display:flex;align-items:center;gap:12px}
+.ops nav{font-size:21px;font-weight:700;margin-bottom:40px}
+.ops nav small{font-size:11px;letter-spacing:3px}
+.ops a{color:white;font-size:14px;margin-left:auto}
+.ops header,.opsRow{justify-content:space-between}
+.ops h1{font-size:clamp(23px,4vw,34px)}
+.ops h2{font-size:18px;margin:0 0 16px}
+.ops small{color:#c6cbe4}
+.ops article,.ops button,.ops input{background:#ffffff0d;border:1px solid #ffffff26;border-radius:18px;padding:clamp(14px,2vw,24px)}
+.ops article{margin-bottom:16px}
+.ops button,.ops input{border-radius:10px;padding:10px 14px;white-space:nowrap;font-size:14px}
+.ops button:hover{background:#ffffff22}
+.ops input{width:100%;background:#0f14344a;margin-bottom:15px}
+.ops input::placeholder{color:#c6cbe4}
+.opsRow{padding:14px 0;border-top:1px solid #ffffff26;overflow-wrap:anywhere}
+.ops footer{justify-content:center;margin-top:14px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metrics svg{display:block;color:#cebcff;margin-bottom:18px}
+.metrics b{display:block;font-size:clamp(18px,3vw,28px);margin-top:6px}
+@media(max-width:700px){.metrics{grid-template-columns:1fr 1fr;gap:8px}.opsRow{font-size:13px}.ops button{padding:8px}}

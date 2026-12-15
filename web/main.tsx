@@ -1,3 +1,4 @@
+import { Admin } from "./Admin";
 import { MyPage, Preferences } from "./mypage";
 import { usePrefs, type Settings as SettingsModel } from "./preferences";
 import { AccountView, useAccount } from "./account";
@@ -458,18 +459,19 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
 }
 
 function Entry() {
+  const admin=location.pathname==="/admin";
   const account = useAccount();
   const member = account.status?.profile;
   const guest =
     sessionStorage.getItem("smGuest") === "yes" &&
-    location.pathname !== "/login";
+    location.pathname !== "/login" && !admin;
   const ready = account.status || account.offline;
   const login = ready && !member && !guest;
   useLayoutEffect(() => {
     if (!ready) return;
-    const path = login ? "/login" : "/";
+    const path = admin ? "/admin" : login ? "/login" : "/";
     if (location.pathname !== path) history.replaceState(null, "", path);
-    document.title = login
+    document.title = admin ? "관리자 · SyncMusic" : login
       ? "로그인 · SyncMusic"
       : "SyncMusic · 같은 음악, 같은 순간.";
   }, [!!ready, !!login]);
@@ -487,6 +489,7 @@ function Entry() {
         </main>
       </div>
     );
+  if(admin) return <Admin />;
   return (
     <Provider>
       <App account={account} />

@@ -243,6 +243,20 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         }
         while(catalog.size()>3000)catalog.remove(catalog.keySet().iterator().next());
     }
+    synchronized List<Summary> overview(){
+        return rooms.values().stream().map(r->new Summary(r.id,r.title,
+            (int)r.members.stream().filter(m->m.peer!=null).count())).toList();
+    }
+    synchronized void closeRoom(String id){
+        Room r=rooms.get(id);
+        if(r!=null) for(Member m:List.copyOf(r.members)) leave(m);
+    }
+    void registerSaved(syncmusic.model.Song song){
+        var art=db.queryForList("SELECT art FROM sm4_song WHERE src=? AND public_track=TRUE",
+            String.class,"/api/stream/"+song.externalId());
+        register(List.of(new AudiusClient.Result(song,art.isEmpty()?"":Objects.toString(art.get(0),""))));
+    }
+    synchronized boolean known(String url){return catalog.containsKey(url);}
     private Song lookup(String url){
 
         Song s=catalog.get(url);check(s!=null,"방에서 공개 곡을 다시 검색하세요.");
@@ -252,5 +266,3 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         return new Song(url,s.name,s.artist,s.cover,s.duration,key);
     }
 }
-
-
