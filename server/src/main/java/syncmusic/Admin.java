@@ -15,11 +15,13 @@ class Admin {
     private final JdbcTemplate db;
     private final RoomHub rooms;
     private final String owner;
+    private final Operations ops;
 
-    Admin(Accounts accounts, JdbcTemplate db, RoomHub rooms, @Value("${SYNC_ADMIN_EMAIL:}") String owner){
+    Admin(Accounts accounts, JdbcTemplate db, RoomHub rooms, Operations ops, @Value("${SYNC_ADMIN_EMAIL:}") String owner){
         this.accounts=accounts;
         this.db=db;
         this.rooms=rooms;
+        this.ops=ops;
         this.owner=owner.strip().toLowerCase(Locale.ROOT);
     }
     private boolean isOwner(UserDAO.Account user){
@@ -36,23 +38,51 @@ class Admin {
         if(!isOwner(user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return user.user().id();
     }
-    record Member(long id,String username,String nickname,String joined,boolean self){}
+    record Member(long id,String username,String nickname,String joined,boolean self,boolean suspended){}
     @GetMapping("/api/admin")
     Map<String,Object> overview(HttpServletRequest request,@RequestParam(defaultValue="") String q,
+                                @RequestParam(defaultValue="0") int files,
                                 @RequestParam(defaultValue="0") int page){
         long me=requireOwner(request);
         if(q.length()>64 || page<0 || page>100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var users=db.query("""
-            SELECT id,username,nickname,created_at FROM users
+            SELECT id,username,nickname,created_at,EXISTS(SELECT 1 FROM sm9_suspended b WHERE b.user_id=users.id) FROM users
             WHERE LOCATE(LOWER(?),LOWER(username))>0 OR LOCATE(LOWER(?),LOWER(nickname))>0
             ORDER BY id DESC LIMIT 21 OFFSET ?
             """,(rs,i)->new Member(rs.getLong(1),rs.getString(2),rs.getString(3),
-              rs.getTimestamp(4).toInstant().toString(),me==rs.getLong(1)),q,q,page*20);
-        return Map.of("users",users,"rooms",rooms.overview(),
+              rs.getTimestamp(4).toInstant().toString(),me==rs.getLong(1),rs.getBoolean(5)),q,q,page*20);
+        return Map.of("state",Map.of("notice",ops.read().notice(),"maintenance",ops.read().maintenance(),"errors",ops.failures()),"online",ops.online(null),"today",ops.today(),"files",ops.uploads(files),"users",users,"rooms",rooms.overview(),
             "total",db.queryForObject("SELECT COUNT(*) FROM users",Long.class),
             "lists",db.queryForObject("SELECT COUNT(*) FROM sm4_list",Long.class),
             "uploads",db.queryForObject("SELECT COUNT(*) FROM sm8_audio",Long.class),
             "bytes",db.queryForObject("SELECT COALESCE(SUM(bytes_total),0) FROM sm8_audio",Long.class));
+    }
+    @GetMapping("/api/status")
+    Operations.State status(@RequestHeader(value="X-SyncMusic-Tab",required=false) String tab){
+        ops.online(tab);
+        return ops.read();
+    }
+    record Notice(String text){}
+    @PostMapping("/api/admin/notice")
+    void notice(HttpServletRequest request,@RequestBody Notice body){
+        requireOwner(request);
+        ops.publish(body.text());
+    }
+    @PostMapping("/api/admin/maintenance/{enabled}")
+    void maintenance(HttpServletRequest request,@PathVariable boolean enabled){
+        requireOwner(request);
+        ops.maintenance(enabled);
+        if(enabled) rooms.disconnectAll();
+    }
+    @PostMapping("/api/admin/suspend/{id}/{enabled}")
+    void suspend(HttpServletRequest request,@PathVariable long id,@PathVariable boolean enabled){
+        if(requireOwner(request)==id) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        ops.suspend(id,enabled);
+    }
+    @PostMapping("/api/admin/delete-upload/{id}")
+    void delete(HttpServletRequest request,@PathVariable UUID id){
+        requireOwner(request);
+        ops.deleteUpload(id);
     }
     @PostMapping("/api/admin/logout/{id}")
     void revoke(HttpServletRequest request,@PathVariable long id){

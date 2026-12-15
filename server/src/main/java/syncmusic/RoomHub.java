@@ -247,6 +247,11 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         return rooms.values().stream().map(r->new Summary(r.id,r.title,
             (int)r.members.stream().filter(m->m.peer!=null).count())).toList();
     }
+    synchronized void disconnectAll(){
+        for(Peer p:List.copyOf(peers.values())){
+            try{p.socket.close(CloseStatus.SERVICE_RESTARTED);}catch(IOException ignored){}
+        }
+    }
     synchronized void closeRoom(String id){
         Room r=rooms.get(id);
         if(r!=null) for(Member m:List.copyOf(r.members)) leave(m);

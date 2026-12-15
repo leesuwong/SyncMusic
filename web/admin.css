@@ -20,3 +20,14 @@
 .metrics svg{display:block;color:#cebcff;margin-bottom:18px}
 .metrics b{display:block;font-size:clamp(18px,3vw,28px);margin-top:6px}
 @media(max-width:700px){.metrics{grid-template-columns:1fr 1fr;gap:8px}.opsRow{font-size:13px}.ops button{padding:8px}}
+
+.ops textarea{font:inherit;background:#151d38;color:white;border:1px solid #ffffff38;border-radius:12px;padding:12px;width:100%;resize:vertical;min-height:88px}
+.ops .actions,.serviceNotice{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ops .actions{margin:10px 0}
+.ops .warn{color:#ffcccc;border-color:#ffa4b644}
+.ops .health{font-size:14px;color:#bce8d8;line-height:2}
+.opsRow{flex-wrap:wrap}
+.serviceNotice{position:fixed;z-index:500;top:12px;left:50%;transform:translateX(-50%);width:min(92vw,640px);border:1px solid #ffffff40;color:white;background:#1f2749f5;border-radius:18px;box-shadow:0 16px 44px #0b10244d;padding:12px 18px}
+.serviceNotice div{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto}
+.serviceNotice b{color:#d2c6ff}
+.serviceNotice button{font-size:22px}

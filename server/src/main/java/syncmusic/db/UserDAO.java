@@ -80,12 +80,16 @@ public class UserDAO {
             }
         }));
     }
+    @Transactional
     public void issue(String token,Account a,long expires){
+        db.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE",Long.class,a.user.id());
+        if(db.queryForObject("SELECT COUNT(*) FROM sm9_suspended WHERE user_id=?",Long.class,a.user.id())>0)
+            throw new IllegalArgumentException("이용이 정지된 계정입니다.");
         db.update("INSERT INTO sm6_sessions(session_key,user_id,credential_tag,expires_ms) VALUES(?,?,?,?)",tag(token),a.user.id(),tag(a.hash),expires);
     }
     public Account resolve(String token){
         if(token==null||token.length()!=43)return null;
-        var result=db.query("SELECT u.id,u.username,u.nickname,u.password_hash,u.email_verified_at,s.credential_tag FROM sm6_sessions s JOIN users u ON u.id=s.user_id WHERE s.session_key=? AND s.expires_ms>?",
+        var result=db.query("SELECT u.id,u.username,u.nickname,u.password_hash,u.email_verified_at,s.credential_tag FROM sm6_sessions s JOIN users u ON u.id=s.user_id WHERE s.session_key=? AND s.expires_ms>? AND NOT EXISTS (SELECT 1 FROM sm9_suspended b WHERE b.user_id=u.id)",
             (rs,i)->tag(rs.getString(4)).equals(rs.getString(6))?
               new Account(new UserInfo(rs.getLong(1),rs.getString(2),rs.getString(3)),rs.getString(4),rs.getTimestamp(5)!=null):null,
               tag(token),System.currentTimeMillis());

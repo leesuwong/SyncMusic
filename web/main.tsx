@@ -458,6 +458,31 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
   );
 }
 
+function Service(){
+  const [state,show]=useState<{notice:string;maintenance:boolean}>();
+  const [dismissed,dismiss]=useState("");
+  useEffect(()=>{
+    const tab=crypto.randomUUID?.() ?? "";
+    const controller=new AbortController();
+    let busy=false;
+    async function update(){
+      if(busy) return;
+      busy=true;
+      try{
+        const res=await fetch("/api/status",{headers:{"X-SyncMusic-Tab":tab},signal:controller.signal});
+        if(res.ok)show(await res.json());
+      }catch{}finally{busy=false}
+    }
+    update();
+    const tick=setInterval(update,30000);
+    return ()=>{clearInterval(tick);controller.abort()};
+  },[]);
+  useEffect(()=>dismiss(""),[state?.notice]);
+  if(location.pathname==="/admin") return <Entry/>;
+  if(state?.maintenance) return <div className="ops"><main><h1>SyncMusic 점검 중</h1><article>{state.notice || "점검이 끝나면 자동으로 다시 연결돼요."}</article></main></div>;
+  return <><Entry/>{state?.notice && state.notice!==dismissed && <aside className="serviceNotice" role="status"><b>공지</b><div>{state.notice}</div><button aria-label="공지 닫기" onClick={()=>dismiss(state.notice)}>×</button></aside>}</>;
+}
+
 function Entry() {
   const admin=location.pathname==="/admin";
   const account = useAccount();
@@ -496,5 +521,5 @@ function Entry() {
     </Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<Entry />);
+createRoot(document.getElementById("root")!).render(<Service />);
 import "./sleeve.css";

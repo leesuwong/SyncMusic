@@ -9,6 +9,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class HttpPolicy extends OncePerRequestFilter {
+    private final Operations ops;
+    HttpPolicy(Operations ops){this.ops=ops;}
     private static final class Window { long until;int count; }
     private final Map<String,Window> buckets=new HashMap<>();
     private synchronized boolean allowed(String key,int cap){
@@ -27,6 +29,12 @@ public class HttpPolicy extends OncePerRequestFilter {
         if(req.isSecure())res.setHeader("Strict-Transport-Security","max-age=86400");
         String path=req.getRequestURI();
         if(path.startsWith("/api/")||path.startsWith("/ws/")){
+            if(ops.read().maintenance() && !path.startsWith("/api/admin/") &&
+                !Set.of("/api/status","/api/auth","/api/auth/login","/api/auth/logout").contains(path)){
+                res.setHeader("Retry-After","60");
+                res.setStatus(503);
+                return;
+            }
             res.setHeader("Cache-Control","no-store");
             boolean upload="/api/uploads".equals(path)&&"POST".equals(req.getMethod());
             if("POST".equals(req.getMethod())&&!"web".equals(req.getHeader("X-SyncMusic"))){res.sendError(403);return;}
@@ -37,6 +45,12 @@ public class HttpPolicy extends OncePerRequestFilter {
                 res.setHeader("Retry-After","60");res.sendError(429);return;
             }
         }
-        chain.doFilter(req,res);
+        try{
+            chain.doFilter(req,res);
+            if(res.getStatus()>=500) ops.recordFailure(path,res.getStatus());
+        }catch(ServletException|IOException|RuntimeException e){
+            ops.recordFailure(path,500);
+            throw e;
+        }
     }
 }
