@@ -7,7 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import syncmusic.online.AudiusClient;
+import syncmusic.db.UserDAO;
 
 @RestController
 class Admin {
@@ -22,14 +22,19 @@ class Admin {
         this.rooms=rooms;
         this.owner=owner.strip().toLowerCase(Locale.ROOT);
     }
+    private boolean isOwner(UserDAO.Account user){
+        return user!=null && user.verified() && !owner.isEmpty() && owner.equals(db.queryForObject(
+            "SELECT email FROM users WHERE id=? AND email_verified_at IS NOT NULL",String.class,user.user().id()));
+    }
+    @GetMapping("/api/admin/access")
+    boolean access(HttpServletRequest request){
+        return isOwner(accounts.current(request));
+    }
     private long requireOwner(HttpServletRequest request){
         var user=accounts.current(request);
         if(user==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        long id=user.user().id();
-        if(owner.isEmpty() || !user.verified() || !owner.equals(db.queryForObject(
-            "SELECT email FROM users WHERE id=? AND email_verified_at IS NOT NULL",String.class,id)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return id;
+        if(!isOwner(user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return user.user().id();
     }
     record Member(long id,String username,String nickname,String joined,boolean self){}
     @GetMapping("/api/admin")

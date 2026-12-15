@@ -282,7 +282,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
           autoComplete={login || enroll ? "current-password" : "new-password"}
           value={password}
           onChange={(e) => pass(e.target.value)}
-          placeholder={login || enroll ? "비밀번호 입력" : "8~128자"}
+          placeholder={login || enroll ? "비밀번호 입력" : "비밀번호 8자 이상"}
         />
         <button
           type="button"

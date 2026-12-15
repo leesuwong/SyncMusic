@@ -1,5 +1,5 @@
 import { MyMusic } from "./library";
-import { useState, useRef, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   ChevronRight,
   Palette,
@@ -37,6 +37,19 @@ export function MyPage({
 }) {
   const p = a.status?.profile,
     { data } = useCollection();
+  const [owner, setOwner] = useState("");
+  useEffect(() => {
+    setOwner("");
+    if (!p?.verified) return;
+    const controller = new AbortController();
+    fetch("/api/admin/access", { signal: controller.signal })
+      .then(res => res.ok ? res.json() : false)
+      .then(ok => {
+        if (ok === true && !controller.signal.aborted) setOwner(p.username);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [p?.username, p?.verified]);
   const [tab, choose] = useState(0),
     [edit, mode] = useState(""),
     [name, setName] = useState(p?.nickname || ""),
@@ -127,6 +140,12 @@ export function MyPage({
             <ShieldCheck />
             {p ? "계정 관리" : "로그인"}
           </Button>
+          {p?.verified && owner === p.username && (
+            <Button onClick={() => location.assign("/admin")}>
+              <AudioLines />
+              관리자 페이지
+            </Button>
+          )}
           <Button aria-label="설정 열기" onClick={() => go(6)}>
             <Settings2 />
           </Button>
@@ -222,6 +241,7 @@ export function MyPage({
                       type="password"
                       required
                       minLength={i === 0 ? 1 : 8}
+                      placeholder={i === 1 ? "비밀번호 8자 이상" : undefined}
                       maxLength={128}
                       autoComplete={
                         i === 0 ? "current-password" : "new-password"
