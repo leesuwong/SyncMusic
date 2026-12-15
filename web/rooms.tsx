@@ -2,6 +2,9 @@ import { useCollection } from "./collection";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import {
   Users,
+  Link2,
+  LockKeyhole,
+  RefreshCw,
   Plus,
   Send,
   Music2,
@@ -28,6 +31,8 @@ import "./rooms.css";
 type Summary = { id: string; title: string; count: number };
 type Item = Song & { duration: number };
 type State = {
+  privateRoom: boolean;
+  invite?: string;
   id: string;
   title: string;
   host: string;
@@ -70,6 +75,20 @@ export function useRoom(deck: Deck, visible: boolean) {
     awaitingState = useRef(false),
     stalledAt = useRef(0),
     lastTime = useRef(-1);
+  const [invitation, setInvitation]=useState(sessionStorage.getItem("smInvite") || "");
+  function clearInvite(){
+    sessionStorage.removeItem("smInvite");
+    setInvitation("");
+    warn("");
+  }
+  useEffect(()=>{
+    const receive=()=>setInvitation(sessionStorage.getItem("smInvite")||"");
+    window.addEventListener("sm-invite",receive);
+    return ()=>window.removeEventListener("sm-invite",receive);
+  },[]);
+  useEffect(()=>{
+    if(room && invitation.split(".")[0]===room.id) clearInvite();
+  },[room?.id,invitation]);
   const [resume, restoring] = useState(!!sessionStorage.getItem(ticket));
   const active = visible || !!room || resume;
   function send(op: string, fields: object = {}) {
@@ -343,6 +362,8 @@ export function useRoom(deck: Deck, visible: boolean) {
     stop,
     offset,
     resume,
+    invitation,
+    clearInvite,
     draft,
     write,
     pending,
@@ -350,13 +371,36 @@ export function useRoom(deck: Deck, visible: boolean) {
   };
 }
 type Hub = ReturnType<typeof useRoom>;
+function InviteTools({h,r}:Props) {
+  const [result,report]=useState("");
+  const link=location.origin+"/#invite="+r.id+"."+r.invite;
+  useEffect(()=>report(""),[link]);
+  async function copy(){
+    try{
+      await navigator.clipboard.writeText(link);
+      report("초대 링크를 복사했어요.");
+    }catch{ report("manual"); }
+  }
+  return <div className="inviteTools">
+    <small>{r.privateRoom ? <><LockKeyhole size={15}/>비공개 · 링크로 입장</> : "공개 음악방"}</small>
+    {r.invite && <button disabled={!h.connected} onClick={copy}><span><Link2 size={17}/>초대 링크 복사</span></button>}
+    {r.host===h.me && <button disabled={!h.connected} onClick={()=>{
+      if(confirm("새 링크를 만들면 이전 링크는 만료됩니다. 현재 참여자는 유지됩니다. 새로 만들까요?")){
+        h.send("renewInvite");
+      }
+    }}><span><RefreshCw size={15}/>링크 재발급</span></button>}
+    {r.invite && (result==="manual" ? <input readOnly aria-label="초대 링크" value={link} onFocus={e=>e.target.select()}/> :
+      <small role="status">{result}</small>)}
+  </div>;
+}
 export function Together({ h }: { h: Hub }) {
   const [name, nick] = useState(sessionStorage.getItem("room-nick") || ""),
-    [title, titleSet] = useState("");
-  function join(id?: string) {
+    [title, titleSet] = useState(""),
+    [privateRoom, hide] = useState(false);
+  function join(id?: string, invite?: string) {
     sessionStorage.setItem("room-nick", name.trim());
     h.warn("");
-    h.send(id ? "join" : "create", { id, name, title });
+    h.send(id ? "join" : "create", { id, name, title, invite, privateRoom });
   }
   const r = h.room;
   return (
@@ -378,17 +422,27 @@ export function Together({ h }: { h: Hub }) {
           </button>
         )}
       </div>
+      {h.invitation && !h.resume && (
+        <div className="glass inviteCard">
+          <strong>{h.invitation==="invalid" ? "올바르지 않은 초대 링크예요." : r ? "다른 방의 초대가 도착했어요. 현재 방에서 나가면 참여할 수 있어요." : "음악방에 초대받았어요"}</strong>
+          {!r && h.invitation!=="invalid" && <p>아래에 닉네임을 입력하고 초대받은 방에 입장하세요.</p>}
+          <button onClick={h.clearInvite}><span>초대 닫기</span></button>
+        </div>
+      )}
       {h.error && (
         <button className="roomError" onClick={() => h.warn("")} role="alert">
           {h.error} ×
         </button>
       )}
       {r ? (
+        <>
+        <InviteTools h={h} r={r}/>
         <div className="roomgrid">
           <Shared h={h} r={r} />
           <Conversation h={h} r={r} />
           <Queue h={h} r={r} />
         </div>
+        </>
       ) : h.resume ? (
         <p>방을 복구하는 중입니다.</p>
       ) : (
@@ -409,6 +463,12 @@ export function Together({ h }: { h: Hub }) {
                   maxLength={18}
                 />
               </label>
+              {h.invitation && h.invitation!=="invalid" ?
+                <button className="solid" disabled={!name.trim()||!h.connected} onClick={()=>{
+                  const [id,invite]=h.invitation.split(".");
+                  join(id,invite);
+                }}><span><Link2/>초대받은 방 입장</span></button> :
+              <>
               <label>
                 새 음악방
                 <input
@@ -418,6 +478,10 @@ export function Together({ h }: { h: Hub }) {
                   maxLength={40}
                 />
               </label>
+              <button className="privateToggle" role="switch" aria-checked={privateRoom} onClick={()=>hide(!privateRoom)}>
+                <span><LockKeyhole size={16}/>비공개 방<i/></span>
+              </button>
+              <p className="privateHint">{privateRoom?"초대 링크가 있는 사람만 입장할 수 있어요.":"열린 음악방 목록에 표시돼요."}</p>
               <button
                 className="solid"
                 disabled={!name.trim() || !title.trim() || !h.connected}
@@ -427,6 +491,7 @@ export function Together({ h }: { h: Hub }) {
                   <Plus />방 만들기
                 </span>
               </button>
+              </>}
             </div>
           </section>
           <h3>열린 음악방 · {h.list.length}</h3>

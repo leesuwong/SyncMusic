@@ -533,7 +533,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
               });
             }}
           >
-            게스트로 계속하기
+            {sessionStorage.getItem("smInvite") ? "게스트로 초대 열기" : "게스트로 계속하기"}
             <ArrowRight />
           </Button>
         )}

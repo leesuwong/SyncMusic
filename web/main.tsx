@@ -188,7 +188,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
   const prefs = usePrefs(account);
   const deck = useDeck(prefs),
     results = useSearch();
-  const [page, set] = useState(0),
+  const [page, set] = useState(() => sessionStorage.getItem("smInvite") ? 1 : 0),
     [q, type] = useState("");
 
   const profile = account.status?.profile;
@@ -233,6 +233,14 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
   }, [page]);
+  useEffect(() => {
+    function openInvite() {
+      drawer.current?.close();
+      set(1);
+    }
+    window.addEventListener("sm-invite", openInvite);
+    return () => window.removeEventListener("sm-invite", openInvite);
+  }, []);
   function go(i: number) {
     drawer.current?.close();
     set(i);
@@ -457,6 +465,16 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
     </div>
   );
 }
+
+function captureInvite(){
+  if (!location.hash.startsWith("#invite=") || location.pathname==="/admin") return;
+  const code=location.hash.slice(8);
+  history.replaceState(null,"",location.pathname+location.search);
+  sessionStorage.setItem("smInvite", /^[a-f0-9-]{36}\.[a-f0-9-]{36}$/.test(code) ? code : "invalid");
+  window.dispatchEvent(new Event("sm-invite"));
+}
+captureInvite();
+window.addEventListener("hashchange",captureInvite);
 
 function Service(){
   const [state,show]=useState<{notice:string;maintenance:boolean}>();

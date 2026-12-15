@@ -380,3 +380,17 @@
   .addShared .songSources button{font-size:13px;padding:0 6px}
   .addShared select{font-size:16px;min-height:44px}
 }
+
+.inviteTools,.inviteTools small,.privateToggle span{display:flex;align-items:center;gap:8px}
+.inviteTools{flex-wrap:wrap;margin:-10px 0 16px}
+.inviteTools small:first-child{margin-right:auto}
+.inviteTools button,.inviteCard button,.privateToggle{background:var(--surface);border:1px solid var(--line);font-size:13px}
+.inviteCard{padding:18px;margin-bottom:18px}
+.inviteCard button{margin:6px 0 0 10px}
+.privateToggle{width:100%;padding:0 12px}
+.privateToggle i{width:34px;height:20px;border-radius:12px;background:#9095aa66;margin-left:auto;padding:3px}
+.privateToggle i:after{display:block;content:"";background:white;width:14px;height:14px;border-radius:50%;transition:transform .18s}
+.privateToggle[aria-checked=true] i{background:#7060cc}
+.privateToggle[aria-checked=true] i:after{transform:translateX(14px)}
+.lobby .privateHint{font-size:13px;margin:6px 0 14px}
+@media(max-width:620px){.inviteTools small:first-child{width:100%}.inviteTools button{padding:0 8px}.roomhead{flex-wrap:wrap}.roomhead h2{max-width:100%}}

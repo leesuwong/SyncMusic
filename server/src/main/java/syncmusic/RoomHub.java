@@ -52,6 +52,8 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     }
     static class Room {
         final String id,title;long saved;
+        boolean privateRoom;
+        String invite=uid();
         final List<Member> members=new ArrayList<>();
         final List<Song> queue=new ArrayList<>();
         final List<Chat> messages=new ArrayList<>();
@@ -76,17 +78,17 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         catch(IOException|IllegalStateException ex){try{p.socket.close();}catch(IOException ignored){}}
     }
     void lobby(Peer p){
-        send(p,Map.of("type","rooms","list",rooms.values().stream().map(r->new Summary(r.id,r.title,r.members.size())).toList()));
+        send(p,Map.of("type","rooms","list",rooms.values().stream().filter(r->!r.privateRoom).map(r->new Summary(r.id,r.title,r.members.size())).toList()));
     }
     void listings(){for(Peer p:List.copyOf(peers.values()))if(p.member==null)lobby(p);}
     record SavedMember(String id,String name,String proof){}
     record Snapshot(String id,String title,String host,List<SavedMember> members,List<Song> queue,List<Chat> messages,
-                    boolean all,int index,long position,String token,boolean counted){}
+                    boolean all,int index,long position,String token,boolean counted,boolean privateRoom,String invite){}
     private void save(Room r){
         try{
             Snapshot copy=new Snapshot(r.id,r.title,r.host.id,
                 r.members.stream().map(m->new SavedMember(m.id,m.name,m.proof)).toList(),
-                r.queue,r.messages,r.all,r.index,r.position(),r.token,r.counted);
+                r.queue,r.messages,r.all,r.index,r.position(),r.token,r.counted,r.privateRoom,r.invite);
             String value=json.writeValueAsString(copy);
             long time=now();
             if(r.saved==0)db.update("INSERT INTO sm8_room(id,snapshot_data,saved_ms) VALUES(?,?,?)",r.id,value,time);
@@ -102,6 +104,8 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             try{
                 Snapshot snap=json.readValue(rs.getString(1),Snapshot.class);
                 Room r=new Room(snap.id,snap.title);r.saved=rs.getLong(2);
+                r.privateRoom=snap.privateRoom;
+                if(snap.invite!=null)r.invite=snap.invite;
                 r.index=snap.index;r.queue.addAll(snap.queue);r.messages.addAll(snap.messages);
                 r.pos=snap.position;r.token=snap.token;r.counted=snap.counted;r.all=snap.all;
  Song selected=r.song();
@@ -127,7 +131,12 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         data.put("messages",r.messages);data.put("queue",r.queue);data.put("index",r.index);
         data.put("pos",r.pos);data.put("base",r.base);data.put("playing",r.playing);data.put("token",r.token);
         data.put("now",now());
-        for(Member m:r.members)send(m.peer,data);
+        data.put("privateRoom",r.privateRoom);
+        for(Member m:r.members){
+            if(!r.privateRoom||r.host==m)data.put("invite",r.invite);
+            else data.remove("invite");
+            send(m.peer,data);
+        }
     }
     void attach(Peer p,Member m){
         if(m.peer!=null&&m.peer!=p){m.peer.member=null;send(m.peer,Map.of("type","left"));}
@@ -177,9 +186,14 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
                 Room r;
                 if(op.equals("create")){
                     check(rooms.size()<50,"방 수 제한에 도달했습니다.");
-                    r=new Room(field(n,"title",40));rooms.put(r.id,r);
+                    r=new Room(field(n,"title",40));
+                    r.privateRoom=n.path("privateRoom").asBoolean(false);
+                    rooms.put(r.id,r);
                 }else{
-                    r=rooms.get(n.path("id").asText());check(r!=null,"종료된 방입니다.");
+                    r=rooms.get(n.path("id").asText());
+                    String invite=n.path("invite").asText("");
+                    check(r!=null && ((!r.privateRoom && invite.isEmpty()) || r.invite.equals(invite)),
+                        "초대 링크가 유효하지 않거나 종료된 방입니다.");
                     check(r.members.size()<20,"방이 가득 찼습니다.");
                     check(r.members.stream().noneMatch(m->m.name.equalsIgnoreCase(name)),"이미 사용 중인 닉네임입니다.");
                 }
@@ -187,6 +201,12 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             }
             Member m=p.member;Room r=m.room;
             if(op.equals("leave")){leave(m);return;}
+            if(op.equals("renewInvite")){
+                check(r.host==m,"방장만 초대 링크를 변경할 수 있습니다.");
+                r.invite=uid();
+                broadcast(r);
+                return;
+            }
             if(op.equals("chat")){
                 String text=field(n,"text",1000);
                 r.messages.add(new Chat(m.id,m.name,text,now()));
