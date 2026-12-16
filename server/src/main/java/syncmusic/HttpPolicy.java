@@ -28,6 +28,8 @@ public class HttpPolicy extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss: ws:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
         if(req.isSecure())res.setHeader("Strict-Transport-Security","max-age=86400");
         String path=req.getRequestURI();
+        if(Set.of("/","/login","/admin","/index.html","/sw.js","/manifest.webmanifest").contains(path))
+            res.setHeader("Cache-Control","no-cache");
         if(path.startsWith("/api/")||path.startsWith("/ws/")){
             if(ops.read().maintenance() && !path.startsWith("/api/admin/") &&
                 !Set.of("/api/status","/api/auth","/api/auth/login","/api/auth/logout").contains(path)){

@@ -1,0 +1,13 @@
+.authform .installApp{align-self:center;padding:0 14px;color:var(--accent);border:1px solid var(--line);background:var(--surface);border-radius:24px;font-size:14px}
+.authform .installApp span{gap:8px;min-height:40px}
+dialog.installSheet{box-sizing:border-box;width:min(400px,92vw);max-height:90dvh;overflow:auto;padding:30px;color:#fff;background:linear-gradient(145deg,#41496d,#1a203e 78%);border-radius:26px;border:1px solid #ffffff36;box-shadow:0 26px 80px #05091888;text-align:center;word-break:keep-all;margin:auto}
+dialog.installSheet::backdrop{background:#080c22ad;backdrop-filter:blur(9px)}
+.installSheet img{border-radius:19px}
+.installSheet h2{font-size:22px;margin:12px 0 20px}
+.installSheet ol{text-align:left;line-height:1.7;padding-left:22px;color:#edeefb}
+.installSheet li{padding:4px 0 4px 4px}
+.installSheet li::marker{color:#cec2ff;font-weight:700}
+.installSheet p{font-size:13px;color:#c9cde7;line-height:1.6;margin:18px 0 0}
+.installSheet .installClose{position:absolute;right:10px;top:10px;width:44px;height:44px;color:white}
+.installSheet .installNow{position:static;margin-top:20px;width:100%;padding:12px;background:#e0d9ff;color:#1a203e}
+@media(display-mode:standalone){.installApp{display:none!important}}

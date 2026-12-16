@@ -1,3 +1,4 @@
+import { Install } from "./Install";
 import { Admin } from "./Admin";
 import { MyPage, Preferences } from "./mypage";
 import { usePrefs, type Settings as SettingsModel } from "./preferences";
@@ -285,6 +286,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
       <div className="push" />
       {link(10)}
       {link(6)}
+      <Install closeMenu={()=>drawer.current?.close()}/>
     </nav>
   );
   return (

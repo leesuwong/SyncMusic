@@ -1,3 +1,4 @@
+import { Install } from "./Install";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   LogIn,
@@ -537,6 +538,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
             <ArrowRight />
           </Button>
         )}
+        {login && <Install/>}
       </form>
     </section>
   );
