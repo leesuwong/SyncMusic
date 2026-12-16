@@ -6,8 +6,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': { target: backend },
-      '/ws': { target: backend, ws: true }
+      '/api': { target: backend, ws: true }
     }
   }
 })

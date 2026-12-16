@@ -31,3 +31,7 @@
 .serviceNotice div{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto}
 .serviceNotice b{color:#d2c6ff}
 .serviceNotice button{font-size:22px}
+
+.ops .actions button[aria-pressed=true]{background:#cfc5ff;color:#1c2341}
+.opsRow blockquote{white-space:pre-wrap;padding:12px;border-left:3px solid #c2baff;background:#121a3538;margin:10px 0;max-height:170px;overflow:auto}
+.opsRow>div{min-width:0;max-width:100%}

@@ -21,9 +21,10 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     private final Map<String,Room> rooms=new LinkedHashMap<>();
     private final Map<String,Peer> peers=new HashMap<>();
     private final Map<String,Member> tickets=new HashMap<>();
-    RoomHub(ObjectMapper json,JdbcTemplate db){this.json=json;this.db=db;}
+    private final RoomSafety safety;
+    RoomHub(ObjectMapper json,JdbcTemplate db,RoomSafety safety){this.safety=safety;this.json=json;this.db=db;}
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){
-        registry.addHandler(this,"/ws/listen");
+        registry.addHandler(this,"/api/ws/listen").addInterceptors(safety);
     }
     static String uid(){return UUID.randomUUID().toString();}
     static long now(){return System.currentTimeMillis();}
@@ -34,17 +35,21 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         return s;
     }
     record Song(String url,String name,String artist,String cover,long duration,long key){}
-    record Chat(String id,String name,String text,long at){}
-    record Person(String id,String name,boolean online){}
+    record Chat(String id,String name,String text,long at,RoomSafety.Identity author,String ref){}
+    record Message(String id,String name,String text,long at,String ref){}
+    record Person(String id,String name,boolean online,boolean blocked){}
     record Summary(String id,String title,int count){}
     static class Peer {
         final WebSocketSession socket;
+        final RoomSafety.Identity identity;
+        Set<String> blocked=Set.of();
         Member member;
         long seen=now(),window=now();int requests;
-        Peer(WebSocketSession socket){this.socket=socket;}
+        Peer(WebSocketSession socket){this.socket=socket;identity=(RoomSafety.Identity)socket.getAttributes().get("identity");}
     }
     static class Member {
         final String id,name; String proof;
+        RoomSafety.Identity identity;
         final Room room;
         Peer peer;
         long lost;
@@ -52,6 +57,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     }
     static class Room {
         final String id,title;long saved;
+        final Set<String> banned=new HashSet<>();
         boolean privateRoom;
         String invite=uid();
         final List<Member> members=new ArrayList<>();
@@ -70,7 +76,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     }
     @Override public synchronized void afterConnectionEstablished(WebSocketSession ws){
         ws.setTextMessageSizeLimit(8192);
-        Peer p=new Peer(ws); peers.put(ws.getId(),p);lobby(p);
+        Peer p=new Peer(ws); p.blocked=safety.blocks(p.identity.key()); peers.put(ws.getId(),p);lobby(p);
     }
     private void send(Peer p,Object value){
         if(p==null||!p.socket.isOpen())return;
@@ -81,14 +87,14 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         send(p,Map.of("type","rooms","list",rooms.values().stream().filter(r->!r.privateRoom).map(r->new Summary(r.id,r.title,r.members.size())).toList()));
     }
     void listings(){for(Peer p:List.copyOf(peers.values()))if(p.member==null)lobby(p);}
-    record SavedMember(String id,String name,String proof){}
+    record SavedMember(String id,String name,String proof,RoomSafety.Identity identity){}
     record Snapshot(String id,String title,String host,List<SavedMember> members,List<Song> queue,List<Chat> messages,
-                    boolean all,int index,long position,String token,boolean counted,boolean privateRoom,String invite){}
+                    boolean all,int index,long position,String token,boolean counted,boolean privateRoom,String invite,Set<String> banned){}
     private void save(Room r){
         try{
             Snapshot copy=new Snapshot(r.id,r.title,r.host.id,
-                r.members.stream().map(m->new SavedMember(m.id,m.name,m.proof)).toList(),
-                r.queue,r.messages,r.all,r.index,r.position(),r.token,r.counted,r.privateRoom,r.invite);
+                r.members.stream().map(m->new SavedMember(m.id,m.name,m.proof,m.identity)).toList(),
+                r.queue,r.messages,r.all,r.index,r.position(),r.token,r.counted,r.privateRoom,r.invite,r.banned);
             String value=json.writeValueAsString(copy);
             long time=now();
             if(r.saved==0)db.update("INSERT INTO sm8_room(id,snapshot_data,saved_ms) VALUES(?,?,?)",r.id,value,time);
@@ -105,6 +111,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
                 Snapshot snap=json.readValue(rs.getString(1),Snapshot.class);
                 Room r=new Room(snap.id,snap.title);r.saved=rs.getLong(2);
                 r.privateRoom=snap.privateRoom;
+                if(snap.banned!=null)r.banned.addAll(snap.banned);
                 if(snap.invite!=null)r.invite=snap.invite;
                 r.index=snap.index;r.queue.addAll(snap.queue);r.messages.addAll(snap.messages);
                 r.pos=snap.position;r.token=snap.token;r.counted=snap.counted;r.all=snap.all;
@@ -114,7 +121,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
  if(index<0)r.choose(r.queue.isEmpty()?-1:0,false);else r.index=index;
  }
                 for(SavedMember saved:snap.members){
-                    Member m=new Member(saved.id,saved.name,r);m.proof=saved.proof;m.lost=now();
+                    Member m=new Member(saved.id,saved.name,r);m.identity=saved.identity;m.proof=saved.proof;m.lost=now();
                     if(m.id.equals(snap.host))r.host=m;
                     r.members.add(m);tickets.put(m.proof,m);
                 }
@@ -127,18 +134,24 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         var data=new HashMap<String,Object>();
         data.put("type","state");data.put("id",r.id);data.put("title",r.title);
         data.put("host",r.host.id);data.put("all",r.all);
-        data.put("members",r.members.stream().map(m->new Person(m.id,m.name,m.peer!=null)).toList());
-        data.put("messages",r.messages);data.put("queue",r.queue);data.put("index",r.index);
+        data.put("queue",r.queue);data.put("index",r.index);
         data.put("pos",r.pos);data.put("base",r.base);data.put("playing",r.playing);data.put("token",r.token);
         data.put("now",now());
         data.put("privateRoom",r.privateRoom);
         for(Member m:r.members){
+            if(m.peer==null)continue;
+            Set<String> blocked=m.peer.blocked;
+            data.put("members",r.members.stream().map(x->new Person(x.id,x.name,x.peer!=null,
+                x.identity!=null && blocked.contains(x.identity.key()))).toList());
+            data.put("messages",r.messages.stream().filter(c->c.author==null||!blocked.contains(c.author.key()))
+                .map(c->new Message(c.id,c.name,c.text,c.at,c.ref)).toList());
             if(!r.privateRoom||r.host==m)data.put("invite",r.invite);
             else data.remove("invite");
             send(m.peer,data);
         }
     }
     void attach(Peer p,Member m){
+        m.identity=p.identity;
         if(m.peer!=null&&m.peer!=p){m.peer.member=null;send(m.peer,Map.of("type","left"));}
         if(m.proof!=null)tickets.remove(m.proof);String ticket=uid();m.proof=CollectionApi.key(ticket);m.peer=p;p.member=m;tickets.put(m.proof,m);
         send(p,Map.of("type","joined","me",m.id,"ticket",ticket));
@@ -178,7 +191,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             if(p.member==null){
                 if(op.equals("resume")){
                     Member old=tickets.get(CollectionApi.key(n.path("ticket").asText()));
-                    if(old==null){send(p,Map.of("type","left"));lobby(p);}else attach(p,old);
+                    if(old==null || old.room.banned.contains(p.identity.key()) || (old.identity!=null&&!old.identity.equals(p.identity))){send(p,Map.of("type","left"));lobby(p);}else attach(p,old);
                     return;
                 }
                 check(op.equals("create")||op.equals("join"),"먼저 방에 입장하세요.");
@@ -194,6 +207,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
                     String invite=n.path("invite").asText("");
                     check(r!=null && ((!r.privateRoom && invite.isEmpty()) || r.invite.equals(invite)),
                         "초대 링크가 유효하지 않거나 종료된 방입니다.");
+                    check(!r.banned.contains(p.identity.key()),"강퇴된 방에는 다시 입장할 수 없어요.");
                     check(r.members.size()<20,"방이 가득 찼습니다.");
                     check(r.members.stream().noneMatch(m->m.name.equalsIgnoreCase(name)),"이미 사용 중인 닉네임입니다.");
                 }
@@ -207,9 +221,13 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
                 broadcast(r);
                 return;
             }
+            if(op.equals("report")||op.equals("block")||op.equals("kick")){
+                moderate(p,m,r,n,op);
+                return;
+            }
             if(op.equals("chat")){
                 String text=field(n,"text",1000);
-                r.messages.add(new Chat(m.id,m.name,text,now()));
+                r.messages.add(new Chat(m.id,m.name,text,now(),m.identity,uid()));
                 if(r.messages.size()>500)r.messages.remove(0);
                 broadcast(r);send(p,Map.of("type","ack"));return;
             }
@@ -254,6 +272,43 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             broadcast(r);
         }catch(IllegalArgumentException e){send(p,Map.of("type","error","text",e.getMessage()));}
         catch(Exception e){org.slf4j.LoggerFactory.getLogger(RoomHub.class).warn("Room action failed: {}",e.getClass().getSimpleName());send(p,Map.of("type","error","text","요청을 처리하지 못했습니다."));}
+    }
+    private void moderate(Peer p,Member actor,Room r,JsonNode n,String op){
+        String id=field(n,"target",36);
+        Member other=r.members.stream().filter(m->m.id.equals(id)).findFirst().orElse(null);
+        if(op.equals("kick")){
+            check(actor==r.host,"방장만 강퇴할 수 있어요.");
+            check(other!=null && other!=actor && other.identity!=null && !other.identity.equals(p.identity),"강퇴할 수 없는 참여자예요.");
+            RoomSafety.Identity target=other.identity;
+            r.banned.add(target.key());
+            for(Member m:List.copyOf(r.members))if(target.equals(m.identity)){
+                Peer removed=m.peer;
+                leave(m);
+                send(removed,Map.of("type","error","text","방장이 회원님을 내보냈어요. 이 방에는 다시 입장할 수 없어요."));
+            }
+            send(p,Map.of("type","notice","text","참여자를 강퇴했어요."));
+            return;
+        }
+        String ref=n.path("ref").asText("");
+        Chat selected=ref.isEmpty()?null:r.messages.stream().filter(c->c.id.equals(id)&&ref.equals(c.ref)).findFirst().orElse(null);
+        check(ref.isEmpty()?other!=null:selected!=null,"참여자나 메시지를 찾을 수 없어요.");
+        RoomSafety.Identity target=selected==null?other.identity:selected.author;
+        check(target!=null&&!target.equals(p.identity),"본인 또는 확인할 수 없는 참여자예요.");
+        if(op.equals("report")){
+            safety.report(r,p.identity.key(),target,selected==null?other.name:selected.name,
+                field(n,"reason",40),selected==null?null:selected.text);
+            send(p,Map.of("type","notice","text","관리자에게 신고를 접수했어요."));
+        }else{
+            boolean enabled=n.path("enabled").asBoolean();
+            safety.block(p.identity.key(),target.key(),enabled);
+            Set<Room> changed=new HashSet<>();
+            for(Peer peer:peers.values())if(peer.identity.equals(p.identity)){
+                if(enabled)peer.blocked.add(target.key());else peer.blocked.remove(target.key());
+                if(peer.member!=null)changed.add(peer.member.room);
+            }
+            changed.forEach(this::broadcast);
+            send(p,Map.of("type","notice","text",enabled?"이 참여자의 채팅을 차단했어요.":"채팅 차단을 해제했어요."));
+        }
     }
     private final Map<String,Song> catalog=new LinkedHashMap<>();
     synchronized void register(List<AudiusClient.Result> rows){

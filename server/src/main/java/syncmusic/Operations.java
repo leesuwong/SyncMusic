@@ -21,7 +21,7 @@ class Operations {
     synchronized void recordFailure(String path,int status){
         String area=path.startsWith("/api/auth")?"계정":path.startsWith("/api/admin")?"관리":
             path.startsWith("/api/music")?"보관함":path.startsWith("/api/search")?"검색":
-            path.startsWith("/api/stream")?"스트리밍":path.startsWith("/ws/")?"함께듣기":"기타";
+            path.startsWith("/api/stream")?"스트리밍":path.startsWith("/api/ws/")?"함께듣기":"기타";
         errors.addFirst(new Failure(System.currentTimeMillis(),area,status));
         if(errors.size()>20)errors.removeLast();
     }

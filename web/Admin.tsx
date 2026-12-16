@@ -9,6 +9,46 @@ type Overview={
   rooms:{id:string;title:string;count:number}[];
   users:{id:number;username:string;nickname:string;joined:string;self:boolean;suspended:boolean}[];
 };
+type Report={id:number;title:string;name:string;account:string|null;reason:string;evidence:string|null;at:number;reviewed:boolean};
+function Reports(){
+  const [page,go]=useState(0);
+  const [reviewed,filter]=useState(false);
+  const [items,set]=useState<Report[]>([]);
+  const [version,refresh]=useState(0);
+  const [status,say]=useState("");
+  const [busy,lock]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    set([]);say("신고를 불러오는 중…");
+    fetch("/api/admin/reports?page="+page+"&reviewed="+reviewed)
+      .then(res=>{if(!res.ok)throw Error();return res.json()})
+      .then(rows=>{if(live){set(rows);say(rows.length?"":"신고가 없어요.")}})
+      .catch(()=>{if(live)say("신고를 불러오지 못했어요.")});
+    return ()=>{live=false};
+  },[page,reviewed,version]);
+  async function review(id:number){
+    lock(true);
+    try{
+      const res=await fetch("/api/admin/review/"+id+"/"+!reviewed,{method:"POST",headers:{"X-SyncMusic":"web"}});
+      if(!res.ok)throw Error();
+      if(items.length===1&&page)go(page-1);
+      refresh(v=>v+1);
+    }catch{say("처리하지 못했어요. 다시 시도하세요.")}
+    finally{lock(false)}
+  }
+  return <article><h2>함께듣기 신고</h2>
+    <div className="actions">{[false,true].map(done=><button key={String(done)} disabled={busy} aria-pressed={reviewed===done} onClick={()=>{filter(done);go(0)}}>{done?"검토 완료":"미처리"}</button>)}</div>
+    <small role="status">{status}</small>
+    {items.slice(0,10).map(row=><div className="opsRow" key={row.id}>
+      <div><b>{row.reason} · {row.name}</b> {row.account?"@"+row.account:"게스트"}
+        <br/><small>{row.title} · {new Date(row.at).toLocaleString("ko-KR")}</small>
+        {row.evidence && <blockquote>{row.evidence}</blockquote>}
+      </div>
+      <button disabled={busy} onClick={()=>review(row.id)}>{reviewed?"다시 열기":"검토 완료 처리"}</button>
+    </div>)}
+    {(page>0||items.length>10)&&<footer><button disabled={busy||page===0} onClick={()=>go(page-1)}>이전</button>{page+1}<button disabled={busy||items.length<=10} onClick={()=>go(page+1)}>다음</button></footer>}
+  </article>
+}
 export function Admin(){
   const [data,set]=useState<Overview>();
   const [q,query]=useState("");
@@ -73,6 +113,7 @@ export function Admin(){
           {data.state.errors.map((e,i)=><div className="opsRow" key={i}>{new Date(e.time).toLocaleString("ko-KR")} · {e.area} · HTTP {e.status}</div>)}
         </details>
       </article>
+      <Reports/>
       <article><h2>함께듣기 방</h2>
         {data.rooms.map(r=><div className="opsRow" key={r.id}>{r.title} · {r.count}명
           <button disabled={busy} onClick={()=>act("close/"+r.id,r.title+" 방을 종료할까요? 참여자가 모두 나가고 방 기록이 사라집니다.")}>방 종료</button></div>)}

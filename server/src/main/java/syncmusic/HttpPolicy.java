@@ -30,7 +30,7 @@ public class HttpPolicy extends OncePerRequestFilter {
         String path=req.getRequestURI();
         if(Set.of("/","/login","/admin","/index.html","/sw.js","/manifest.webmanifest").contains(path))
             res.setHeader("Cache-Control","no-cache");
-        if(path.startsWith("/api/")||path.startsWith("/ws/")){
+        if(path.startsWith("/api/")){
             if(ops.read().maintenance() && !path.startsWith("/api/admin/") &&
                 !Set.of("/api/status","/api/auth","/api/auth/login","/api/auth/logout").contains(path)){
                 res.setHeader("Retry-After","60");
@@ -41,7 +41,7 @@ public class HttpPolicy extends OncePerRequestFilter {
             boolean upload="/api/uploads".equals(path)&&"POST".equals(req.getMethod());
             if("POST".equals(req.getMethod())&&!"web".equals(req.getHeader("X-SyncMusic"))){res.sendError(403);return;}
             if("POST".equals(req.getMethod())&&!upload&&req.getContentLengthLong()>65536){res.sendError(413);return;}
-            String kind=upload?"upload":path.equals("/api/search")?"search":path.startsWith("/ws/")?"socket":"api";
+            String kind=upload?"upload":path.equals("/api/search")?"search":path.startsWith("/api/ws/")?"socket":"api";
             int limit=switch(kind){case "upload" -> 30;case "search" -> 40;case "socket" -> 60;default -> 600;};
             if(!allowed(kind+":"+req.getRemoteAddr(),limit)){
                 res.setHeader("Retry-After","60");res.sendError(429);return;

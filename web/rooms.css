@@ -394,3 +394,16 @@
 .privateToggle[aria-checked=true] i:after{transform:translateX(14px)}
 .lobby .privateHint{font-size:13px;margin:6px 0 14px}
 @media(max-width:620px){.inviteTools small:first-child{width:100%}.inviteTools button{padding:0 8px}.roomhead{flex-wrap:wrap}.roomhead h2{max-width:100%}}
+
+.members .memberTools{display:flex;align-items:center;gap:6px;padding:3px 0;min-height:26px;font-size:13px}
+.log .reportMessage{float:right;padding:4px 8px;opacity:.8}
+.log .reportMessage:hover{opacity:1;background:var(--surface)}
+dialog.safetySheet{position:fixed;inset:0;margin:auto;width:min(380px,92vw);max-height:88dvh;padding:22px;background:var(--base);color:var(--ink);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 70px #0005;overflow:auto}
+dialog.safetySheet>button{position:static;width:100%;background:var(--surface);margin-top:8px;font-size:14px}
+dialog.safetySheet .solid{background:var(--ink);color:var(--base)}
+.safetySheet h3{margin:0 0 12px}
+.safetySheet blockquote{white-space:pre-wrap;overflow:auto;max-height:125px;padding:12px;background:var(--surface);margin:10px 0;border-radius:12px}
+.safetySheet label{display:block;margin-top:18px;font-weight:600}
+.safetySheet select{color:var(--ink);background:var(--base);width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font:inherit}
+.safetySheet .kick{color:#ff919c}
+.together .safetySheet p{font-size:13px;margin:8px 0}

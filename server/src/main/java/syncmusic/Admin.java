@@ -16,12 +16,14 @@ class Admin {
     private final RoomHub rooms;
     private final String owner;
     private final Operations ops;
+    private final RoomSafety safety;
 
-    Admin(Accounts accounts, JdbcTemplate db, RoomHub rooms, Operations ops, @Value("${SYNC_ADMIN_EMAIL:}") String owner){
+    Admin(Accounts accounts, JdbcTemplate db, RoomHub rooms, Operations ops, RoomSafety safety, @Value("${SYNC_ADMIN_EMAIL:}") String owner){
         this.accounts=accounts;
         this.db=db;
         this.rooms=rooms;
         this.ops=ops;
+        this.safety=safety;
         this.owner=owner.strip().toLowerCase(Locale.ROOT);
     }
     private boolean isOwner(UserDAO.Account user){
@@ -83,6 +85,17 @@ class Admin {
     void delete(HttpServletRequest request,@PathVariable UUID id){
         requireOwner(request);
         ops.deleteUpload(id);
+    }
+    @GetMapping("/api/admin/reports")
+    List<RoomSafety.Report> reports(HttpServletRequest request,@RequestParam(defaultValue="0") int page,
+                                    @RequestParam(defaultValue="false") boolean reviewed){
+        requireOwner(request);
+        return safety.reports(page,reviewed);
+    }
+    @PostMapping("/api/admin/review/{id}/{reviewed}")
+    void review(HttpServletRequest request,@PathVariable long id,@PathVariable boolean reviewed){
+        requireOwner(request);
+        db.update("UPDATE sm10_reports SET reviewed=? WHERE id=?",reviewed,id);
     }
     @PostMapping("/api/admin/logout/{id}")
     void revoke(HttpServletRequest request,@PathVariable long id){

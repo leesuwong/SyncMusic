@@ -2,6 +2,9 @@ import { useCollection } from "./collection";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import {
   Users,
+  Flag,
+  Ban,
+  UserMinus,
   Link2,
   LockKeyhole,
   RefreshCw,
@@ -37,8 +40,8 @@ type State = {
   title: string;
   host: string;
   all: boolean;
-  members: { id: string; name: string; online: boolean }[];
-  messages: { id: string; name: string; text: string; at: number }[];
+  members: { id: string; name: string; online: boolean; blocked:boolean }[];
+  messages: { id: string; name: string; text: string; at: number; ref?:string }[];
   queue: Item[];
   index: number;
   playing: boolean;
@@ -255,7 +258,7 @@ export function useRoom(deck: Deck, visible: boolean) {
       const ws = new WebSocket(
         (location.protocol === "https:" ? "wss://" : "ws://") +
           location.host +
-          "/ws/listen",
+          "/api/ws/listen",
       );
       socket.current = ws;
       ws.onopen = () => {
@@ -299,6 +302,9 @@ export function useRoom(deck: Deck, visible: boolean) {
             setRoom(m);
             restoring(false);
             align();
+            break;
+          case "notice":
+            warn(m.text);
             break;
           case "error":
             warn(m.text);
@@ -635,6 +641,21 @@ function Shared({ h, r }: Props) {
 }
 function Conversation({ h, r }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [target,choose]=useState<{id:string;name:string;ref?:string;text?:string}>();
+  const [reason,selectReason]=useState("");
+  const person=r.members.find(x=>x.id===target?.id);
+  function open(value:NonNullable<typeof target>){
+    choose(value);
+    selectReason("");
+    dialog.current?.showModal();
+  }
+  function submit(op:"kick"|"report"|"block"){
+    if(!target)return;
+    if(op==="kick"&&!confirm(target.name+"님을 내보낼까요? 이 방이 끝날 때까지 같은 계정이나 게스트 식별 정보로 다시 들어올 수 없어요."))return;
+    h.warn("");
+    if(h.send(op,{target:target.id,ref:target.ref,reason,enabled:!person?.blocked}))dialog.current?.close();
+  }
   useEffect(() => {
     const el = box.current!;
     el.scrollTop = el.scrollHeight;
@@ -655,8 +676,10 @@ function Conversation({ h, r }: Props) {
         {r.members.map((m) => (
           <span key={m.id}>
             {r.host === m.id && <Crown />}
-            {m.name}
-            {m.id === h.me ? " (나)" : ""}
+            {m.id===h.me ? m.name+" (나)" :
+              <button className="memberTools" aria-label={m.name+" 참여자 관리"} onClick={()=>open(m)}>
+                {m.name}{m.blocked?" · 차단됨":""}<Ellipsis/>
+              </button>}
             {!m.online && " · 재연결"}
           </span>
         ))}
@@ -666,6 +689,8 @@ function Conversation({ h, r }: Props) {
         {r.messages.map((msg, i) => (
           <div key={msg.at + ":" + i}>
             <b>{msg.name}</b>
+            {msg.id!==h.me && msg.ref &&
+              <button className="reportMessage" aria-label={msg.name+" 메시지 신고"} onClick={()=>open(msg)}><Flag size={14}/></button>}
             <small>
               {new Date(msg.at).toLocaleTimeString("ko-KR", {
                 hour: "2-digit",
@@ -676,6 +701,24 @@ function Conversation({ h, r }: Props) {
           </div>
         ))}
       </div>
+      <dialog ref={dialog} className="safetySheet" aria-label="참여자 관리" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+        <h3>{target?.name}</h3>
+        {target?.text && <blockquote>{target.text}</blockquote>}
+        {person && !target?.ref && <>
+          <button onClick={()=>submit("block")} disabled={!h.connected}><span><Ban/>{person.blocked?"채팅 차단 해제":"채팅 차단"}</span></button>
+          <p>내 화면에서 이 참여자의 이전 채팅과 새 채팅을 숨겨요. 이름을 다시 눌러 해제할 수 있어요.</p>
+          {r.host===h.me && <button className="kick" disabled={!h.connected} onClick={()=>submit("kick")}><span><UserMinus/>강퇴</span></button>}
+        </>}
+        <label>신고 사유
+          <select aria-label="신고 사유" value={reason} onChange={e=>selectReason(e.target.value)}>
+            <option value="">사유를 선택하세요</option>
+            {["욕설·괴롭힘","스팸·광고","부적절한 콘텐츠","기타"].map(x=><option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <p>관리자에게 방 이름, 대상 참여자 정보, 신고 사유{target?.ref?"와 선택한 메시지":""}를 보냅니다.</p>
+        <button className="solid" disabled={!h.connected||!reason} onClick={()=>submit("report")}><span><Flag/>신고 접수</span></button>
+        <button onClick={()=>dialog.current?.close()}><span>닫기</span></button>
+      </dialog>
       <div className="compose">
         <textarea
           aria-label="채팅"
