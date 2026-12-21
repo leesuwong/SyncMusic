@@ -1,4 +1,4 @@
-const cacheName = "syncmusic-offline-v1";
+const cacheName = "syncmusic-offline-v3.0.0";
 const files = ["/offline.html", "/offline.js", "/app-192.png", "/app-512.png", "/app-180.png"];
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

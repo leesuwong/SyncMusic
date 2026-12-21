@@ -1,3 +1,4 @@
+import {Artwork} from "./signature";
 import {
   createContext,
   useContext,
@@ -28,7 +29,7 @@ import type { Song } from "./library";
 import type { Deck } from "./vinyl";
 import { Pop } from "./Pop";
 import "./collection.css";
-type Track = Song & { count?: number };
+type Track = Song & { count?: number; duration?:number };
 type Folder = { id: string; name: string; songs: Track[] };
 type Data = {
   lists: Folder[];
@@ -73,6 +74,7 @@ function useStore() {
   const pending = useRef(new Set<string>()),
     rev = useRef(0);
   const [busy, mark] = useState(new Set<string>());
+  const initialDone=useRef(false);
   async function refresh() {
     const version = ++rev.current;
     try {
@@ -86,11 +88,12 @@ function useStore() {
       }
     } catch {
       if (version === rev.current) warn("보관함 서버 연결을 확인하세요.");
-    }
+    } finally {initialDone.current=true}
   }
   useEffect(() => {
     refresh();
     const onReturn = () => {
+      if(!initialDone.current)return;
       if (!document.hidden && !pending.current.size) refresh();
     };
     const tick = setInterval(onReturn, 60000);
@@ -307,6 +310,7 @@ export function SongTools({
         </span>
       </button>
       <Pop label={song.name + " 더보기"} trigger={<Ellipsis />}>
+        {folder&&[-1,1].map(dir=><button key={dir} disabled={c.busy.has(folder.id)||!folder.songs[folder.songs.findIndex(x=>x.url===url)+dir]} onClick={()=>c.change({op:"move",list:folder.id,url,dir},folder.id)}><span>{dir<0?<ArrowUp/>:<ArrowDown/>}{dir<0?"위로 이동":"아래로 이동"}</span></button>)}
         <button onClick={() => c.edit({ op: "pick", song })}>
           <span>
             <ListPlus />
@@ -358,11 +362,15 @@ export function Rows({
       {rows.map((s, i) => {
         const active = d.track?.url === s.url;
         return (
-          <div className="musicrow" key={s.url} data-current={active}>
+          <div className="musicrow" key={s.url} data-current={active}
+            onDragOver={e=>{if(folder&&rows===folder.songs)e.preventDefault()}}
+            onDrop={e=>{e.preventDefault();const url=e.dataTransfer.getData("application/x-syncmusic");if(folder&&rows===folder.songs&&folder.songs.some(x=>x.url===url)&&url!==s.url)c.change({op:"reorder",list:folder.id,url,dir:i},folder.id)}}>
+            {folder&&rows===folder.songs&&<button className="grip" draggable aria-label="순서 변경" title="드래그 또는 Alt + ↑ ↓" onDragStart={e=>e.dataTransfer.setData("application/x-syncmusic",s.url)}
+              onKeyDown={e=>{const dir=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0;if(e.altKey&&dir&&rows[i+dir]){e.preventDefault();c.change({op:"move",list:folder.id,url:s.url,dir},folder.id)}}}>⠿</button>}
             {rank && <b>{i + 1}</b>}
-            <button className="playrow" onClick={() => d.enqueue([s], true)}>
+            <button className="playrow" onClick={() => active?d.toggle():d.enqueue([s], true)}>
               <span>
-                <i>{s.cover ? <img src={s.cover} alt="" /> : <Music2 />}</i>
+                <Artwork song={s}/>
                 <div>
                   {s.name}
                   <small>{s.artist}</small>
@@ -371,26 +379,7 @@ export function Rows({
               </span>
             </button>
             {rank && <small>{s.count}회</small>}
-            {folder &&
-              [-1, 1].map((dir) => (
-                <button
-                  key={dir}
-                  aria-label={dir < 0 ? "위로 이동" : "아래로 이동"}
-                  disabled={
-                    c.busy.has(folder.id) ||
-                    i + dir < 0 ||
-                    i + dir >= rows.length
-                  }
-                  onClick={() =>
-                    c.change(
-                      { op: "move", list: folder.id, url: s.url, dir },
-                      folder.id,
-                    )
-                  }
-                >
-                  <span>{dir < 0 ? <ArrowUp /> : <ArrowDown />}</span>
-                </button>
-              ))}
+            {!compact&&<time>{duration(s.duration)}</time>}
             {!compact && <SongTools song={s} d={d} folder={folder} />}
           </div>
         );
@@ -398,133 +387,52 @@ export function Rows({
     </div>
   );
 }
-export function Shelf({ d, page }: { d: Deck; page: number }) {
-  const c = useCollection(),
-    [period, select] = useState("DAY"),
-    [id, open] = useState("");
-  const folder = c.data.lists.find((f) => f.id === id);
-  const rows =
-    page === 2
-      ? (c.data.charts[period] ?? [])
-      : page === 4
-        ? c.data.likes
-        : page === 5
-          ? c.data.recent
-          : (folder?.songs ?? []);
-  return (
-    <section className="glass shelf">
-      <div className="shelfhead">
-        {page === 2 ? (
-          <div>
-            {["DAY", "WEEK", "ALL"].map((key, i) => (
-              <button
-                key={key}
-                aria-pressed={key === period}
-                onClick={() => select(key)}
-              >
-                <span>{["일간", "주간", "전체"][i]}</span>
-              </button>
-            ))}
-          </div>
-        ) : page === 3 ? (
-          <>
-            <button
-              className="primary"
-              onClick={() => c.edit({ op: "create" })}
-            >
-              <span>
-                <Plus />새 재생목록
-              </span>
-            </button>
-          </>
-        ) : (
-          <b>{rows.length}곡</b>
-        )}
-        <button aria-label="새로고침" onClick={c.refresh}>
-          <span>
-            <RefreshCw />
-          </span>
-        </button>
-      </div>
-      {page === 2 && (
-        <small>
-          서울 기준 ·{" "}
-          {period === "WEEK"
-            ? "월요일 0시부터"
-            : period === "DAY"
-              ? "오늘 0시부터"
-              : "전체 기간"}{" "}
-          · 공개 곡 TOP 10
-        </small>
-      )}
-      {page === 3 && (
-        <div className="folders">
-          {c.data.lists.map((f) => (
-            <div key={f.id} className="folder" data-selected={f === folder}>
-              <button onClick={() => open(f.id)}>
-                <span>
-                  <ListMusic />
-                  <div>
-                    {f.name}
-                    <small>{f.songs.length}곡</small>
-                  </div>
-                  <ChevronRight />
-                </span>
-              </button>
-              <Pop label={f.name + " 관리"} trigger={<Ellipsis />}>
-                <button onClick={() => c.edit({ op: "rename", folder: f })}>
-                  <span>
-                    <Pencil />
-                    이름 변경
-                  </span>
-                </button>
-                <button
-                  className="danger"
-                  onClick={() => c.edit({ op: "delete", folder: f })}
-                >
-                  <span>
-                    <Trash2 />
-                    목록 삭제
-                  </span>
-                </button>
-              </Pop>
-            </div>
-          ))}
-        </div>
-      )}
-      {folder && (
-        <div className="shelfhead">
-          <h3>{folder.name}</h3>
-          <button disabled={!rows.length} onClick={() => d.playList(rows)}>
-            <span>
-              <Play />
-              전체 재생
-            </span>
-          </button>
-        </div>
-      )}
-      {rows.length ? (
-        <Rows d={d} rows={rows} rank={page === 2} folder={folder} />
-      ) : (
-        <p>
-          {!c.ready
-            ? "보관함 연결 중…"
-            : page === 3
-              ? folder
-                ? "곡의 ··· 메뉴에서 이 목록에 추가하세요."
-                : c.data.lists.length
-                  ? "재생목록을 선택하세요."
-                  : "첫 재생목록을 만들어 보세요."
-              : page === 2
-                ? "이 기간에 집계된 공개 곡이 없습니다."
-                : page === 4
-                  ? "곡 옆의 하트를 눌러 좋아요를 남겨 보세요."
-                  : "아직 재생 기록이 없습니다."}
-        </p>
-      )}
-      {rows.some((s) => s.url.startsWith("/api/uploads/")) && (
-        <small>업로드 곡의 파일은 업로드 세션이 끝나면 만료됩니다.</small>
-      )}
-    </section>
-  );
+
+function duration(ms?:number){
+ if(!ms)return "–:––";
+ const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+}
+function Mosaic({f}:{f:Folder}){
+ const covers=f.songs.filter(x=>x.cover).slice(0,4);
+ return <div className="mosaic" data-many={covers.length===4}>{covers.length===4?covers.map(x=><Artwork key={x.url} song={x}/>):<Artwork song={covers[0]||f.songs[0]}/>}</div>
+}
+function summary(f:Folder){
+ return f.songs.length+"곡"+(f.songs.length&&f.songs.every(x=>x.duration)?" · "+duration(f.songs.reduce((n,s)=>n+(s.duration||0),0)):"");
+}
+export function Shelf({d,page,initial,go}:{d:Deck;page:number;initial?:string;go:(i:number,id?:string)=>void}){
+ const c=useCollection(), [period,select]=useState("DAY"),[query,filter]=useState(""),[sort,order]=useState("manual"),[notice,tell]=useState("");
+ const f=page===3?c.data.lists.find(x=>x.id===initial):undefined;
+ const source=page===2?c.data.charts[period]||[]:page===4?c.data.likes:page===5?c.data.recent:f?.songs||[];
+ const rows=query.trim()?source.filter(s=>(s.name+" "+s.artist).toLowerCase().includes(query.trim().toLowerCase())):source;
+ const visible=sort==="manual"?rows:[...rows].sort((a,b)=>(sort==="title"?a.name:a.artist).localeCompare(sort==="title"?b.name:b.artist,"ko"));
+ const manage=(x:Folder)=><Pop label={x.name+" 관리"} trigger={<Ellipsis/>}>
+  <button onClick={()=>c.edit({op:"rename",folder:x})}><span><Pencil/>이름 변경</span></button>
+  <button className="danger" onClick={()=>c.edit({op:"delete",folder:x})}><span><Trash2/>목록 삭제</span></button></Pop>;
+ async function share(x:Folder){
+   const text=[x.name,...x.songs.map(s=>s.name+" — "+s.artist)].join("\n");
+   try{if(navigator.share)await navigator.share({title:x.name,text});else{await navigator.clipboard.writeText(text);tell("곡 제목과 아티스트를 복사했어요.")}}
+   catch(e){if((e as Error).name!=="AbortError")tell("목록을 공유할 수 없어요. 브라우저 권한을 확인해 주세요.")}
+ }
+ return <section className="glass shelf">
+ <div className="shelfhead"><div className="libTabs">
+ {page===2?["DAY","WEEK","ALL"].map((k,i)=><button key={k} aria-pressed={period===k} onClick={()=>select(k)}>{["일간","주간","전체"][i]}</button>):
+ [3,4,5].map((k,i)=><button key={k} aria-pressed={page===k} onClick={()=>go(k)}>{["내 재생목록","좋아요","최근 재생"][i]}</button>)}
+ </div><button aria-label="새로고침" onClick={c.refresh}><RefreshCw/></button></div>
+ {page===2&&<small>서울 기준 · 공개 곡 TOP 10</small>}
+ {page===3&&!f?<div className="libGrid">
+ {c.data.lists.map(x=><div className="libCard" key={x.id}>
+ <button className="libCover" onClick={()=>go(3,x.id)}><Mosaic f={x}/><b>{x.name}</b><small>개인 · {summary(x)}</small></button>
+ <div><button disabled={!x.songs.length} aria-label={x.name+" 재생"} onClick={()=>d.playList(x.songs,x.id)}><Play/></button>{manage(x)}</div></div>)}
+ <button className="newList" onClick={()=>c.edit({op:"create"})}><Plus/>새 재생목록</button>
+ </div>:<>
+ {f&&<div className="libHero"><Mosaic f={f}/><div><small>개인 재생목록 · {summary(f)}</small><h3>{f.name}</h3>
+ <div className="libActions"><button className="primary" disabled={!visible.length} onClick={()=>d.playList(visible,f.id)}><Play/>{query?"검색 결과 재생":"전체 재생"}</button>
+ <button disabled={!visible.length} onClick={()=>{const a=[...visible];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}d.playList(a,f.id)}}>랜덤 재생</button>
+ <button onClick={()=>go(8)}><Plus/>곡 찾기</button><button onClick={()=>share(f)}>곡 목록 공유</button>{manage(f)}</div>
+ <small role="status">{notice||"곡의 더보기에서 재생목록에 추가할 수 있어요."}</small></div></div>}
+ {page!==2&&<div className="libFilter"><input type="search" placeholder="목록에서 곡 또는 아티스트 검색" aria-label="목록 검색" value={query} onChange={e=>filter(e.target.value)}/>
+ <select aria-label="정렬" value={sort} onChange={e=>order(e.target.value)}><option value="manual">기본 순서</option><option value="title">곡 제목순</option><option value="artist">아티스트순</option></select></div>}
+ {visible.length?<Rows rows={visible} d={d} rank={page===2} folder={f}/>:<p>{!c.ready?"연결 중…":query?"검색 결과가 없어요.":page===4?"곡 옆의 하트를 눌러 좋아요를 남겨 보세요.":page===5?"아직 재생 기록이 없습니다.":"표시할 음악이 없어요."}</p>}
+ {source.some(s=>s.url.startsWith("/api/uploads/"))&&<small>업로드 곡의 파일은 업로드 세션이 끝나면 만료됩니다.</small>}</>}
+ </section>
 }

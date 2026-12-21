@@ -9,7 +9,7 @@ public record EmailAction(
         String grant,
         String password,
         String nickname,
-        String challenge) {
+        String challenge, String termsVersion, boolean privacyRead) {
     @Override
     public String toString() {
         return "EmailAction[redacted]";

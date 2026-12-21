@@ -1,3 +1,4 @@
+import {LegalLinks,Withdraw} from "./Legal";
 import { MyMusic } from "./library";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
@@ -324,7 +325,7 @@ export function Preferences({ s, guest }: { s: Settings; guest: boolean }) {
     <section className="glass preferences">
       <div className="prefstatus">
         <div>
-          {guest ? "게스트 설정" : "내 설정"}
+          {guest ? "게스트 설정" : "내 설정"} <small>SyncMusic 3.0.0</small>
           <small role="status">{s.state}</small>
         </div>
         {(s.state.includes("실패") || s.state.includes("못했")) && (
@@ -342,13 +343,13 @@ export function Preferences({ s, guest }: { s: Settings; guest: boolean }) {
       <fieldset disabled={!s.ready}>
         {tab === 0 ? (
           <>
-            <h3>글래스 테마</h3>
+            <h3>화면 모드</h3>
             <div className="swatches">
-              {themes.map((t) => (
+              {["Pearl","Midnight"].map((t) => (
                 <Button
                   className="swatch"
                   key={t}
-                  aria-pressed={v.theme === t}
+                  aria-pressed={(v.theme === "Pearl") === (t === "Pearl")}
                   onClick={() => change({ theme: t })}
                 >
                   <div data-theme={t}>
@@ -356,7 +357,7 @@ export function Preferences({ s, guest }: { s: Settings; guest: boolean }) {
                     <i />
                     <i />
                   </div>
-                  {t} Glass {v.theme === t && <Check />}
+                  {t==="Pearl"?"라이트":"다크 · 미드나잇"} {(v.theme === "Pearl") === (t === "Pearl") && <Check />}
                 </Button>
               ))}
             </div>
@@ -469,6 +470,7 @@ export function Preferences({ s, guest }: { s: Settings; guest: boolean }) {
           </>
         )}
       </fieldset>
+      <div><LegalLinks/>{!guest && <Withdraw/>}</div>
     </section>
   );
 }

@@ -26,6 +26,8 @@ public class Accounts {
         boolean temporary = env.acceptsProfiles(org.springframework.core.env.Profiles.of("render"))
             && env.getRequiredProperty("spring.datasource.url").startsWith("jdbc:h2:mem:");
         mail=new VerificationMail(System.getenv(), !temporary);
+        if(!mail.configured()) org.slf4j.LoggerFactory.getLogger(Accounts.class)
+            .warn("Email verification unavailable: {}",temporary?"temporary Render database":"check Brevo sender/key or SMTP configuration");
         email=new EmailService(users,mail,bytes(),System::currentTimeMillis,id->{});
     }
     private byte[] bytes(){byte[] b=new byte[32];random.nextBytes(b);return b;}
@@ -121,6 +123,27 @@ public class Accounts {
         users.replacePassword(user,e.current(),e.next(),fresh,System.currentTimeMillis()+43200000L);
         cookie(req,res,fresh,-1);
         return status(user);
+    }
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy RoomHub hub;
+    @org.springframework.beans.factory.annotation.Autowired Privacy privacy;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy Admin admin;
+
+    record Withdrawal(String current,String confirm){
+        public String toString(){return "[private]";}
+    }
+    @PostMapping(value="/withdraw",headers="X-SyncMusic=web")
+    Status withdraw(@RequestBody Withdrawal e,HttpServletRequest req,HttpServletResponse res){
+        var user=required(req);
+        limit("withdraw:"+user.user().id(),5);
+        if(admin.isOwner(user))throw new IllegalArgumentException("관리자 계정은 먼저 관리자 권한을 이전하세요.");
+        if(!"탈퇴".equals(e.confirm()) || e.current()==null || e.current().length()>128)
+            throw new IllegalArgumentException("현재 비밀번호와 탈퇴 문구를 확인하세요.");
+        var checked=users.authenticate(user.user().username(),e.current());
+        if(user.user().id()!=checked.user().id() || !user.hash().equals(checked.hash()))throw new ResponseStatusException(HttpStatus.CONFLICT);
+        privacy.erase(user);
+        hub.forget(CollectionApi.key("member:"+user.user().id()));
+        end(req);cookie(req,res,"",0);
+        return status(null);
     }
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

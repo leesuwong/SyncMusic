@@ -1,3 +1,7 @@
+import {Moon,Sun,Plus,LibraryBig,Headphones} from "lucide-react";
+import {Artwork,useTone} from "./signature";
+import {RoomRail,type Hub} from "./rooms";
+import {useCollection,SongTools} from "./collection";
 import { Install } from "./Install";
 import { Admin } from "./Admin";
 import { MyPage, Preferences } from "./mypage";
@@ -53,7 +57,7 @@ const pages = [
   "홈",
   "함께 듣기",
   "인기 차트",
-  "재생목록",
+  "보관함",
   "좋아요",
   "최근 들은 음악",
   "설정",
@@ -66,7 +70,7 @@ const icons = [
   House,
   Users,
   ChartNoAxesColumn,
-  ListMusic,
+  LibraryBig,
   Heart,
   History,
   Settings,
@@ -78,18 +82,34 @@ const icons = [
 
 import { Button, Pop } from "./Pop";
 import { Provider, Shelf } from "./collection";
-import { Home, Timeline, useDeck, Cover, type Deck } from "./vinyl";
+import { Album, Home, Timeline, useDeck, Cover, type Deck } from "./vinyl";
 import { BrowserList, useSearch } from "./library";
 import { Pause, Repeat1 } from "lucide-react";
 const Player = memo(function Player({
   queue,
+  hub,
   prefs,
   deck,
 }: {
   queue: () => void;
+  hub:Hub;
   prefs: SettingsModel;
   deck: Deck;
 }) {
+  const room=hub.listening?hub.room:null;
+  const song=room?room.queue[room.index]:deck.track;
+  const can=room&&hub.connected&&(room.all||room.host===hub.me);
+  const [full,expand]=useState(false),startY=useRef(0),dock=useRef<HTMLElement>(null);
+  const tone=useTone(full?song:undefined);
+  useEffect(()=>{
+    if(!full)return;
+    const node=dock.current!,siblings=Array.from(node.parentElement!.children).filter(el=>el!==node&&el instanceof HTMLElement&&!el.hasAttribute("inert")) as HTMLElement[];
+    siblings.forEach(el=>el.inert=true);
+    node.querySelector<HTMLButtonElement>(".shrink")?.focus();
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape")expand(false)};
+    window.addEventListener("keydown",close);
+    return ()=>{siblings.forEach(el=>el.inert=false);window.removeEventListener("keydown",close);node.querySelector<HTMLButtonElement>(".expand")?.focus()};
+  },[full]);
   const audio = deck.audio,
     vol = prefs.volume,
     set = prefs.setVolume,
@@ -98,28 +118,32 @@ const Player = memo(function Player({
     audio.current!.volume = mute ? 0 : vol;
   }, [vol, mute]);
   return (
-    <footer>
+    <footer ref={dock} data-full={full} role={full?"dialog":undefined} aria-modal={full||undefined} aria-label="음악 플레이어" style={full?tone:undefined}
+      onTouchStart={e=>{startY.current=(e.target as HTMLElement).closest("input,button")?-1:e.touches[0].clientY}}
+      onTouchEnd={e=>{if(full&&startY.current>=0&&dock.current?.scrollTop===0&&e.changedTouches[0].clientY-startY.current>85)expand(false)}}>
+      {full&&<div className="playerArt"><button className="shrink" onClick={()=>expand(false)} aria-label="플레이어 접기">⌄</button>
+      <small>{room?"함께 듣기 · "+room.title:"개인 감상"}</small>
+      {room?<Album d={{id:0,track:song,playing:hub.playing,recent:song?[0]:[],catalog:song?[song]:[]}}/>:<Album d={deck}/>}</div>}
       <audio ref={audio} />
       <div className="track">
-        {deck.track ? (
-          <div className="mini">
-            <Cover id={deck.id} song={deck.track} />
-          </div>
-        ) : (
-          <i>
-            <Music2 />
-          </i>
-        )}
-        <div>
-          {deck.track?.name ?? "재생 중인 곡이 없습니다"}
-          <small>
-            {deck.error
-              ? "재생할 수 없는 음원입니다"
-              : (deck.track?.artist ?? "SyncMusic")}
-          </small>
+        {!full&&<button className="expand" aria-label="전체 플레이어 열기" onClick={()=>expand(true)}/>}
+
+        {song?<Artwork song={song}/>:<i><Music2/></i>}
+        <div className="sigMeta">
+          <b title={song?.name}>{song?.name??"재생 중인 곡이 없습니다"}</b>
+          <small>{!room&&deck.error?"재생할 수 없는 음원입니다":song?.artist||"음악을 선택해 주세요"}</small>
+          {room&&<button onClick={()=>{expand(false);queue()}} className="sigBadge"><Users/>{room.title} · {room.members.length}명</button>}
         </div>
+        {song&&<SongTools d={deck} song={song}/>}
       </div>
       <div className="center">
+      {room?<><div className="controls">
+        <Button aria-label="다시 맞추기" disabled={!hub.connected} onClick={hub.resync}><AudioLines/></Button>
+        <Button aria-label="이전 곡" disabled={!can||room.index<=0} onClick={()=>hub.send("choose",{index:room.index-1,url:room.queue[room.index-1].url})}><SkipBack fill="currentColor"/></Button>
+        <Button title={room.playing?"방 전체 일시정지":"방 전체 재생"} aria-label={room.playing?"함께 듣기 일시정지":"함께 듣기 재생"} disabled={!can||!song} onClick={()=>hub.send(room.playing?"pause":"play")}>{room.playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</Button>
+        <Button aria-label="다음 곡" disabled={!can||!song||room.index+1>=room.queue.length} onClick={()=>hub.send("choose",{index:room.index+1,url:room.queue[room.index+1].url})}><SkipForward fill="currentColor"/></Button>
+        <Button title="내 기기에서만 함께 듣기 중지" aria-label="개인 감상으로 전환" onClick={hub.stop}><Headphones/></Button>
+      </div><RoomRail r={room} h={hub} label="함께 듣기 위치"/></>:<>
         <div className="controls">
           {[
             Shuffle,
@@ -157,11 +181,11 @@ const Player = memo(function Player({
             </Button>
           ))}
         </div>
-        <Timeline deck={deck} />
+        <Timeline deck={deck} /></>}
       </div>
       <div className="volume">
         <Button
-          aria-label={mute || !vol ? "음소거 해제" : "음소거"}
+          title={room?"내 소리만 켜거나 끄기":"음소거 전환"} aria-label={mute || !vol ? "음소거 해제" : "음소거"}
           onClick={() => {
             if (!vol) set(0.7);
             toggle(vol ? !mute : false);
@@ -178,7 +202,7 @@ const Player = memo(function Player({
             set(+e.target.value / 100);
           }}
         />
-        <Button aria-label="재생 대기열" onClick={queue}>
+        <Button aria-label="재생 대기열" onClick={()=>{expand(false);queue()}}>
           <ListEnd />
         </Button>
       </div>
@@ -192,8 +216,24 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
   const [page, set] = useState(() => sessionStorage.getItem("smInvite") ? 1 : 0),
     [q, type] = useState("");
 
+  const collection=useCollection();
+  const [folder,selectFolder]=useState("");
+  const light=prefs.values.theme==="Pearl";
+  useLayoutEffect(()=>{
+    const color=light?"#f7f7f9":"#10121a";
+    document.documentElement.style.backgroundColor=color;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",color);
+  },[light]);
   const profile = account.status?.profile;
-  const hub = useRoom(deck, page === 1);
+  const [suggest,suggesting]=useState(false),[roomFilter,showRoom]=useState(""),[owner,adminAccess]=useState(false);
+  const [historyTerms,terms]=useState<string[]>(()=>{try{const a=JSON.parse(sessionStorage.getItem("sm-terms")||"[]");return Array.isArray(a)?a.filter(t=>typeof t==="string").slice(0,5):[]}catch{return []}});
+  const hub = useRoom(deck, page === 1||suggest);
+  const match=(s:string)=>s.toLowerCase().includes(q.trim().toLowerCase());
+  useEffect(()=>{if(!profile?.verified){adminAccess(false);return}
+    const ac=new AbortController();
+    fetch("/api/admin/access",{signal:ac.signal,cache:"no-store"}).then(r=>r.ok?r.json():false).then(ok=>adminAccess(ok===true)).catch(()=>{});
+    return ()=>ac.abort();
+  },[profile?.verified,profile?.username]);
   const [toast, setToast] = useState(""),
     prevRoom = useRef(hub.room);
   useEffect(() => {
@@ -231,9 +271,15 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
     drawer = useRef<HTMLDialogElement>(null),
     Icon = icons[page];
   const content = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    content.current?.scrollTo(0, 0);
-  }, [page]);
+  const positions=useRef(new Map<string,number>());
+  useLayoutEffect(()=>{
+    const el=content.current,key=page+":"+folder;
+    if(!el)return;
+    el.scrollTop=positions.current.get(key)||0;
+    const save=()=>positions.current.set(key,el.scrollTop);
+    el.addEventListener("scroll",save,{passive:true});
+    return ()=>el.removeEventListener("scroll",save);
+  },[page,folder]);
   useEffect(() => {
     function openInvite() {
       drawer.current?.close();
@@ -242,17 +288,18 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
     window.addEventListener("sm-invite", openInvite);
     return () => window.removeEventListener("sm-invite", openInvite);
   }, []);
-  function go(i: number) {
+  function go(i: number, list="") {
+    suggesting(false);showRoom("");selectFolder(list);
     drawer.current?.close();
     set(i);
     if (i === 8) search.current?.focus();
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (!document.querySelector("dialog[open],footer[data-full=true]") && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         drawer.current?.close();
-        search.current?.focus();
+        search.current?.focus();suggesting(true);
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -280,10 +327,14 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
         <AudioLines />
         SyncMusic
       </strong>
-      {[0, 8, 1, 2].map(link)}
-      <small>내 라이브러리</small>
-      {[3, 4, 5].map(link)}
-      <div className="push" />
+      {[0,1,3,2].map(link)}
+      <div className="sideTitle">내 플레이리스트<Button aria-label="새 플레이리스트" onClick={()=>{drawer.current?.close();collection.edit({op:"create"})}}><Plus/></Button></div>
+      <div className="sideLists">
+        {[4,5].map(link)}
+        {collection.data.lists.map(f=><Button key={f.id} onClick={()=>go(3,f.id)} aria-current={page===3&&folder===f.id?"page":undefined}>
+          <Artwork song={f.songs[0]}/><b>{f.name}</b>{deck.playlist===f.id&&deck.playing&&<AudioLines className="eq"/>}
+        </Button>)}
+      </div><div className="push"/>
       {link(10)}
       {link(6)}
       <Install closeMenu={()=>drawer.current?.close()}/>
@@ -292,7 +343,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
   return (
     <div
       className="shell"
-      data-theme={prefs.values.theme}
+      data-theme={light?"Pearl":"Midnight"}
       data-motion={prefs.values.animations ? "on" : "off"}
     >
       <aside>{nav}</aside>
@@ -316,11 +367,19 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
         >
           <Menu />
         </Button>
-        <form
+        <form className="smartSearch" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))suggesting(false)}} onKeyDown={e=>{
+            if(e.key==="Escape"){suggesting(false);search.current?.blur()}
+            if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+              e.preventDefault();const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input,.suggestions button"));
+              items[(items.indexOf(document.activeElement as HTMLElement)+(e.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus()
+            }
+          }}
           onSubmit={(e) => {
             e.preventDefault();
-            go(8);
-            results.search(q);
+            if(!q.trim())return;
+            const saved=[q.trim(),...historyTerms.filter(t=>t!==q.trim())].slice(0,5);
+            terms(saved);try{sessionStorage.setItem("sm-terms",JSON.stringify(saved))}catch{}
+            go(8);suggesting(false);search.current?.blur();results.search(q);
           }}
         >
           <Search />
@@ -329,23 +388,32 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
             maxLength={120}
             aria-label="음악 검색"
             ref={search}
-            placeholder="음악 검색"
+            placeholder="음악, 재생목록, 방 검색" onFocus={()=>suggesting(true)} onClick={()=>suggesting(true)}
             value={q}
-            onChange={(e) => type(e.target.value)}
+            onChange={(e) => {type(e.target.value);suggesting(true)}}
           />
+          {!q&&<kbd>{navigator.platform.includes("Mac")?"⌘ K":"Ctrl K"}</kbd>}
+          {suggest&&<div className="suggestions glass">
+            {q.trim()&&<button type="submit"><Search/>음악 검색 · {q}</button>}
+            {!q.trim()&&historyTerms.length>0&&<><small>최근 검색</small>{historyTerms.map(t=><button type="button" key={t} onClick={()=>{type(t);search.current?.focus()}}>{t}</button>)}</>}
+            <small>내 재생목록</small>{collection.data.lists.filter(f=>match(f.name)).slice(0,4).map(f=><button type="button" key={f.id} onClick={()=>go(3,f.id)}>{f.name}</button>)}
+            <small>함께 듣기</small>{hub.list.filter(r=>match(r.title)).slice(0,4).map(r=><button type="button" key={r.id} onClick={()=>{go(1);showRoom(r.id)}}>{r.title} · {r.count}명</button>)}
+            <button type="button" onClick={()=>go(1)}>음악방 모두 보기</button>
+          </div>}
           <button className="jump" type="submit" aria-label="검색 실행">
             <ArrowRight />
           </button>
         </form>
+        <Button className="themeSwitch" disabled={!prefs.ready} aria-label={light?"다크 모드":"라이트 모드"} onClick={()=>prefs.change({theme:light?"Midnight":"Pearl"})}>{light?<Moon/>:<Sun/>}</Button>
         {!profile ? (
           <Button
-            className="loginLink"
+            className="loginLink" title="게스트 기록과 회원 보관함은 별도로 저장돼요"
             onClick={() => {
               sessionStorage.removeItem("smGuest");
               location.assign("/login");
             }}
           >
-            로그인
+            <em>게스트 · </em>로그인
           </Button>
         ) : (
           <Pop
@@ -355,7 +423,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
                 <i>
                   <UserRound />
                 </i>
-                <b>{profile?.nickname ?? "게스트"}</b>
+                <b>{owner?"관리자 · ":""}{profile?.nickname ?? "게스트"}</b>
                 <ChevronDown />
               </>
             }
@@ -370,13 +438,14 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
               {profile ? "내 계정" : "로그인"}
             </Button>
 
+            {owner&&<Button onClick={()=>location.assign("/admin")}>관리자 페이지</Button>}
             {link(10)}
             {link(6)}
           </Pop>
         )}
       </header>
       <main ref={content} aria-label={pages[page]}>
-        <article key={page}>
+        <article key={page+":"+folder}>
           {page === 7 ? (
             <AccountView
               a={account}
@@ -385,10 +454,10 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
               }}
             />
           ) : page === 1 ? (
-            <Together h={hub} />
+            <Together h={hub} filterId={roomFilter} clear={()=>showRoom("")}/>
           ) : page === 0 ? (
             <>
-              <Home deck={deck} go={go} />
+              <Home deck={deck} go={go} hub={hub}/>
               <div className="library">
                 <div className="title">
                   <h2>내 라이브러리</h2>
@@ -425,7 +494,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
               ) : page === 6 ? (
                 <Preferences s={prefs} guest={!profile} />
               ) : [2, 3, 4, 5].includes(page) ? (
-                <Shelf d={deck} page={page} />
+                <Shelf go={go} d={deck} page={page} initial={folder}/>
               ) : [8, 9].includes(page) ? (
                 <>
                   {page === 8 && (
@@ -462,7 +531,7 @@ function App({ account }: { account: ReturnType<typeof useAccount> }) {
           {toast}
         </button>
       )}
-      <Player prefs={prefs} deck={deck} queue={() => go(9)} />
+      <Player hub={hub} prefs={prefs} deck={deck} queue={() => go(hub.listening?1:9)} />
       <audio ref={hub.shared} data-shared="true" hidden />
     </div>
   );
@@ -522,13 +591,13 @@ function Entry() {
   }, [!!ready, !!login]);
   if (!ready)
     return (
-      <div className="shell entry" role="status">
+      <div className="shell entry" data-theme={localStorage.getItem("sm-signature-mode")==="dark"?"Midnight":"Pearl"} role="status">
         SyncMusic
       </div>
     );
   if (login)
     return (
-      <div className="shell entry">
+      <div className="shell entry" data-theme={localStorage.getItem("sm-signature-mode")==="dark"?"Midnight":"Pearl"}>
         <main aria-label="SyncMusic 로그인">
           <AccountView a={account} leave={() => {}} />
         </main>
@@ -543,3 +612,5 @@ function Entry() {
 }
 createRoot(document.getElementById("root")!).render(<Service />);
 import "./sleeve.css";
+import "./signature.css";
+import "./refine.css";

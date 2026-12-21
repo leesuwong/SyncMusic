@@ -1,3 +1,4 @@
+import {AlbumImage,rememberSource} from "./signature";
 import { SongTools } from "./collection";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -111,14 +112,7 @@ export function Thumb({ song }: { song: Song }) {
   return (
     <i className="thumb">
       <Music2 />
-      {song.cover && (
-        <img
-          loading="lazy"
-          alt=""
-          src={song.cover}
-          onError={(e) => (e.currentTarget.hidden = true)}
-        />
-      )}
+      <AlbumImage key={song.cover} lazy src={song.cover}/>
     </i>
   );
 }
@@ -211,6 +205,7 @@ export function MyMusic({ d, member }: { d: Deck; member: boolean }) {
             artist,
             url,
           });
+          rememberSource(added[added.length-1],file);
         } catch {
           rejected++;
         }

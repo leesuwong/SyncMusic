@@ -1,0 +1,11 @@
+.legalLinks,.preferences .legalLinks{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px;margin:12px 0;color:inherit}
+.legalLinks a{color:inherit;text-underline-offset:4px}
+.legalLinks span{opacity:.8}
+.authform .policyCheck{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.withdrawBox{color:white;background:#222641;border:1px solid #ffffff40;border-radius:18px;width:min(420px,92vw);padding:24px;margin:auto;line-height:1.65}
+.withdrawBox::backdrop{background:#080920aa}
+.withdrawBox label,.withdrawBox input{display:block;margin:12px 0;width:100%}
+.withdrawBox input,.withdrawBox button,.preferences .withdraw{padding:10px 14px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff10;color:inherit}
+.withdrawBox button,.preferences .withdraw{cursor:pointer;margin-right:8px}
+.preferences .withdraw,.withdrawBox [role=alert]{color:#ffbabb}
+.preferences .withdrawBox button.withdraw{background:#982f46;color:white}

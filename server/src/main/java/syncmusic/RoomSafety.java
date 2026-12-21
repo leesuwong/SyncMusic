@@ -34,7 +34,7 @@ class RoomSafety implements HandshakeInterceptor {
                 c.setMaxAge(90*86400);c.setAttribute("SameSite","Strict");
                 ((ServletServerHttpResponse)response).getServletResponse().addCookie(c);
             }
-            key=CollectionApi.key(guest);
+            key=Privacy.guest(db,CollectionApi.key(guest));
         }
         attributes.put("identity",new Identity(key,id));
         return true;

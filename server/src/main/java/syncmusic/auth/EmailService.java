@@ -49,6 +49,10 @@ public final class EmailService implements AutoCloseable {
             long expiry,
             int attempts) {}
 
+    private static void checkTerms(EmailAction a){
+        if(!"review-2026-12-16".equals(a.termsVersion())||!a.privacyRead())
+            throw new IllegalArgumentException("이용약관과 개인정보처리방침을 확인하세요.");
+    }
     private record Grant(String purpose, String username, String email, long user, long expiry) {}
 
     private final Map<String, Challenge> codes = new HashMap<>();
@@ -109,6 +113,7 @@ public final class EmailService implements AutoCloseable {
         grants.values().removeIf(g -> g.expiry < now);
         if (a == null) throw new IllegalArgumentException("요청을 확인하세요.");
         if ("REQUEST".equals(a.action())) {
+            if ("REGISTER".equals(a.purpose())) checkTerms(a);
             if (!Set.of("REGISTER", "RESET", "ENROLL").contains(a.purpose()))
                 throw new IllegalArgumentException("요청을 확인하세요.");
             String username = Objects.toString(a.username(), "").strip(), email = email(a.email());
@@ -211,13 +216,14 @@ public final class EmailService implements AutoCloseable {
             if (g == null || g.expiry <= now) throw new IllegalArgumentException("인증을 다시 진행하세요.");
             switch (g.purpose) {
                 case "REGISTER" -> {
+                    checkTerms(a);
                     PasswordPolicy.validate(a.password());
                     if (a.nickname() == null
                             || a.nickname().isBlank()
                             || !a.nickname().matches("[^\\p{Cntrl}]{1,24}"))
                         throw new IllegalArgumentException("닉네임은 1~24자입니다.");
                     try {
-                        users.registerVerified(g.username, a.password(), a.nickname(), g.email);
+                        users.registerVerified(g.username, a.password(), a.nickname(), g.email,a.termsVersion());
                     } catch (IllegalArgumentException ignored) {
                         /* Uniform completion does not reveal an existing account. */
                     }

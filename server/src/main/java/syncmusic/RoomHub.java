@@ -38,6 +38,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     record Chat(String id,String name,String text,long at,RoomSafety.Identity author,String ref){}
     record Message(String id,String name,String text,long at,String ref){}
     record Person(String id,String name,boolean online,boolean blocked){}
+    record Sample(String id, String token, long base, boolean playing, long position, long at) {}
     record Summary(String id,String title,int count){}
     static class Peer {
         final WebSocketSession socket;
@@ -53,6 +54,8 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         final Room room;
         Peer peer;
         long lost;
+        // Ephemeral player samples never enter room snapshots, chat or playback control.
+        Sample sample;
         Member(String name,Room room){this(uid(),name,room);} Member(String id,String name,Room room){this.id=id;this.name=name;this.room=room;}
     }
     static class Room {
@@ -76,7 +79,12 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     }
     @Override public synchronized void afterConnectionEstablished(WebSocketSession ws){
         ws.setTextMessageSizeLimit(8192);
-        Peer p=new Peer(ws); p.blocked=safety.blocks(p.identity.key()); peers.put(ws.getId(),p);lobby(p);
+        Peer p=new Peer(ws);
+        if(p.identity.account()!=null && db.queryForList("SELECT id FROM users WHERE id=?",Long.class,p.identity.account()).isEmpty()){
+            try{ws.close();}catch(IOException ignored){}
+            return;
+        }
+        p.blocked=safety.blocks(p.identity.key()); peers.put(ws.getId(),p);lobby(p);
     }
     private void send(Peer p,Object value){
         if(p==null||!p.socket.isOpen())return;
@@ -152,6 +160,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     }
     void attach(Peer p,Member m){
         m.identity=p.identity;
+        m.sample=null;
         if(m.peer!=null&&m.peer!=p){m.peer.member=null;send(m.peer,Map.of("type","left"));}
         if(m.proof!=null)tickets.remove(m.proof);String ticket=uid();m.proof=CollectionApi.key(ticket);m.peer=p;p.member=m;tickets.put(m.proof,m);
         send(p,Map.of("type","joined","me",m.id,"ticket",ticket));
@@ -180,6 +189,31 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             else if(now()-r.saved>(r.playing?3000:60000))save(r);
         }
     }
+    private void pong(Peer peer, JsonNode n) {
+        long time = now();
+        long sent = n.path("sent").asLong();
+        Member m = peer.member;
+        if (m == null || !n.path("rail").asBoolean()) {
+            send(peer, Map.of("type","pong","sent",sent,"now",time));
+            return;
+        }
+        Room r = m.room;
+        m.sample = null;
+        long position = n.path("position").asLong(-1);
+        long at = n.path("at").asLong(-1);
+        if (r.song() != null && r.token.equals(n.path("token").asText())
+                && r.base == n.path("base").asLong(-1) && r.playing == n.path("playing").asBoolean()
+                && position >= 0 && position <= r.song().duration && at >= time - 3000 && at <= time + 500) {
+            m.sample = new Sample(m.id, r.token, r.base, r.playing, position, at);
+        }
+        var samples = r.members.stream().filter(x -> x.peer != null && x.sample != null)
+                .filter(x -> x.identity == null || !peer.blocked.contains(x.identity.key()))
+                .map(x -> x.sample)
+                .filter(s -> s.token.equals(r.token) && s.base == r.base && s.playing == r.playing && time - s.at < 5000)
+                .toList();
+        send(peer, Map.of("type","pong","sent",sent,"now",time,"samples",samples));
+    }
+
     @Override protected synchronized void handleTextMessage(WebSocketSession ws,TextMessage message){
         Peer p=peers.get(ws.getId());if(p==null)return;
         try{
@@ -187,7 +221,7 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
             check(++p.requests<=24,"잠시 후 다시 시도하세요.");
             JsonNode n=json.readTree(message.getPayload());
             String op=field(n,"op",20);
-            if(op.equals("ping")){send(p,Map.of("type","pong","sent",n.path("sent").asLong(),"now",now()));return;}
+            if(op.equals("ping")){pong(p,n);return;}
             if(p.member==null){
                 if(op.equals("resume")){
                     Member old=tickets.get(CollectionApi.key(n.path("ticket").asText()));
@@ -311,7 +345,9 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         }
     }
     private final Map<String,Song> catalog=new LinkedHashMap<>();
+    private Map<String,Long> cachedDurations;
     synchronized void register(List<AudiusClient.Result> rows){
+        cachedDurations=null;
         for(var item:rows){
             var s=item.song();String url="/api/stream/"+s.externalId();
             catalog.put(url,new Song(url,s.title(),s.artist(),item.cover().startsWith("https://")?item.cover():null,s.durationMs(),0));
@@ -321,6 +357,22 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
     synchronized List<Summary> overview(){
         return rooms.values().stream().map(r->new Summary(r.id,r.title,
             (int)r.members.stream().filter(m->m.peer!=null).count())).toList();
+    }
+    synchronized void forget(String key){
+        for(Room r:List.copyOf(rooms.values())){
+            boolean changed=r.banned.remove(key);
+            changed|=r.messages.removeIf(c->c.author!=null && key.equals(c.author.key()));
+            for(Member m:List.copyOf(r.members))
+                if(m.identity!=null && key.equals(m.identity.key()))leave(m);
+            if(changed && !r.members.isEmpty())broadcast(r);
+        }
+        for(Peer p:List.copyOf(peers.values())){
+            p.blocked.remove(key);
+            if(key.equals(p.identity.key())){
+                peers.remove(p.socket.getId());
+                try{p.socket.close();}catch(IOException ignored){}
+            }
+        }
     }
     synchronized void disconnectAll(){
         for(Peer p:List.copyOf(peers.values())){
@@ -335,6 +387,12 @@ public class RoomHub extends TextWebSocketHandler implements WebSocketConfigurer
         var art=db.queryForList("SELECT art FROM sm4_song WHERE src=? AND public_track=TRUE",
             String.class,"/api/stream/"+song.externalId());
         register(List.of(new AudiusClient.Result(song,art.isEmpty()?"":Objects.toString(art.get(0),""))));
+    }
+    synchronized Map<String,Long> durations(){
+        if(cachedDurations!=null)return cachedDurations;
+        Map<String,Long> result=new HashMap<>();
+        catalog.forEach((url,s)->result.put(url,s.duration()));
+        return cachedDurations=Collections.unmodifiableMap(result);
     }
     synchronized boolean known(String url){return catalog.containsKey(url);}
     private Song lookup(String url){

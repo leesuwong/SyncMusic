@@ -1,3 +1,5 @@
+import {AlbumImage,Artwork,Rail,useSpin,useTone} from "./signature";
+import {Headphones} from "lucide-react";
 import type { Settings } from "./preferences";
 import { useCollection, Rows, SongTools } from "./collection";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -35,6 +37,7 @@ export function useDeck(prefs: Settings) {
   }
   const [uploading, upload] = useState(false),
     [message, notice] = useState("");
+  const [playlist,setPlaylist]=useState<string>();
   const current = useRef(-1),
     past = useRef<number[]>([]);
   useEffect(() => {
@@ -163,7 +166,7 @@ export function useDeck(prefs: Settings) {
       return i < 0 ? catalog.push(song) - 1 : i;
     });
     setQueue((q) => Array.from(new Set([...q, ...ids])));
-    if (now) toggle(ids[0]);
+    if (now) {setPlaylist(undefined);toggle(ids[0])}
   }
   function move(i: number, dir: number) {
     const q = queue.slice();
@@ -233,7 +236,9 @@ export function useDeck(prefs: Settings) {
     repeat,
     loop,
     enqueue,
-    playList: (songs: Song[]) => {
+    playlist,
+    playList: (songs: Song[],folder?:string) => {
+      setPlaylist(folder);
       const ids = songs.map((song) => {
         let i = catalog.findIndex((s) => s.url === song.url);
         return i < 0 ? catalog.push(song) - 1 : i;
@@ -260,110 +265,62 @@ export function Timeline({ deck }: { deck: Deck }) {
       update([a.currentTime, Number.isFinite(a.duration) ? a.duration : 0]);
     }
     const ev = ["timeupdate", "durationchange", "emptied"];
+    tick();
     ev.forEach((e) => a.addEventListener(e, tick));
     return () => ev.forEach((e) => a.removeEventListener(e, tick));
   }, [deck.audio]);
-  return (
-    <div className="progress">
-      {time(t)}
-      <input
-        type="range"
-        min={0}
-        max={len || 1}
-        step={0.01}
-        disabled={!len}
-        value={t}
-        aria-label="재생 위치"
-        onChange={(e) => (deck.audio.current!.currentTime = +e.target.value)}
-      />
-      {time(len)}
-    </div>
-  );
+  return <Rail label="재생 위치" song={deck.track} value={t} length={len} seek={v=>deck.audio.current!.currentTime=v}/>;
 }
 export function Cover({ id, song }: { id: number; song?: Song }) {
   return (
     <div className="art" data-id={id}>
-      {song?.cover ? (
-        <img
-          alt=""
-          src={song.cover}
-          onError={(e) => (e.currentTarget.hidden = true)}
-        />
-      ) : id < 0 ? (
-        <Sky />
-      ) : (
-        <>
-          <AudioLines />
-          SyncMusic
-        </>
-      )}
+      <Sky/>
+      <AlbumImage key={song?.cover} src={song?.cover}/>
     </div>
   );
 }
 export function Home({
   deck: d,
+  hub,
   go,
 }: {
   deck: Deck;
+  hub:import("./rooms").Hub;
   go: (page: number) => void;
 }) {
   const collection = useCollection();
+  const room=hub.listening?hub.room:null;
+  const song=room?room.queue[room.index]:d.track;
+  const tone=useTone(song);
   const Action = !d.track ? Search : d.playing ? Pause : Play;
+  const local=d.recent.map(id=>d.catalog[id]).filter(s=>s&&!collection.data.recent.some(v=>v.url===s.url));
+  const recent=[...local,...collection.data.recent].slice(0,6);
   return (
     <>
-      <section className="studio glass">
-        <Album d={d} />
+      <section className="studio glass" style={tone}>
+        {room?<Album d={{track:song,id:song?0:-1,playing:hub.playing,catalog:song?[song]:[],recent:hub.heardToken===room.token?[0]:[]}}/>:<Album d={d} />}
+        {room?<div className="liner"><div className="eyebrow"><Users/>함께 듣기 중</div><h1>{song?.name??room.title}</h1><p>{song?.artist??"방에서 음악을 선택하세요"}</p><div className="actions"><button className="sigPrimary" onClick={()=>go(1)}><span>방으로 이동</span></button><button onClick={hub.stop}><span>개인 감상</span></button></div></div>:
         <div className="liner">
-          <div className="nowline">
-            {d.track && <SongTools d={d} song={d.track} />}
-            <div className="eyebrow">
-              <em />
-              {d.track ? (d.playing ? "재생 중" : "일시정지") : "SYNC MUSIC"}
-            </div>
-          </div>
-          <h1 key={d.id}>
-            {d.track?.name ?? (
-              <>
-                같은 음악, <br />
-                같은 순간.
-              </>
-            )}
-          </h1>
-          <p>
-            {d.error
-              ? "재생 버튼을 다시 눌러 주세요."
-              : d.track
-                ? d.track.artist
-                : "제목이나 아티스트로 음악을 찾아보세요."}
-          </p>
+          <div className="eyebrow"><Headphones/>{d.track ? (d.playing ? "개인 감상 중" : "일시정지") : "개인 감상"}</div>
+          <h1 key={d.id} title={d.track?.name}>{d.track?.name??"SyncMusic"}</h1>
+          <p>{d.error?"재생 버튼을 다시 눌러 주세요.":d.track?.artist||"오늘은 어떤 음악을 들을까요?"}</p>
           <div className="actions">
-            <button onClick={() => (d.track ? d.toggle() : go(8))}>
-              <span>
-                <Action fill={d.track ? "currentColor" : "none"} />
-                {d.playing ? "일시정지" : d.track ? "재생" : "음악 검색"}
-              </span>
-            </button>
-            <button onClick={() => go(1)}>
-              <span>
-                <Users />
-                함께 듣기
-                <ArrowRight />
-              </span>
-            </button>
+            <button className="sigPrimary" onClick={()=>d.track?d.toggle():go(8)}><span><Action fill={d.track?"currentColor":"none"}/>{d.playing?"일시정지":d.track?"재생":"음악 찾기"}</span></button>
+            {d.track?<SongTools d={d} song={d.track}/>:<button onClick={()=>go(1)}><span><Users/>함께 듣기</span></button>}
           </div>
         </div>
-      </section>
+      }</section>
       <div className="shelves">
         <section className="glass">
-          <h2>
-            <History />
-            최근 들은 음악
-          </h2>
-          {collection.data.recent.length ? (
-            <Rows compact rows={collection.data.recent.slice(0, 3)} d={d} />
-          ) : (
-            <p>재생한 음악이 여기에 표시됩니다.</p>
-          )}
+          <h2>최근 재생<button onClick={()=>go(5)}><span>전체 보기<ChevronRight/></span></button></h2>
+          {recent.length?<div className="sigRecent">{recent.map(s=>{
+            const playing=d.playing&&s.url===d.track?.url;
+            return <div key={s.url} data-current={playing}>
+              <button className="sigCard" onClick={()=>playing?d.toggle():d.enqueue([s],true)} aria-label={s.name+(playing?" 일시정지":" 재생")}><Artwork song={s}/>
+                <i className="reveal">{playing?<span className="equal"><i/><i/><i/></span>:<Play fill="currentColor"/>}</i><b>{s.name}</b><small>{s.artist}</small>
+              </button>
+              <SongTools song={s} d={d}/>
+            </div>})}</div>:<p>처음 들은 곡부터 이곳에 모아 둘게요.</p>}
         </section>
         <section className="glass">
           <h2>
@@ -377,7 +334,6 @@ export function Home({
           </h2>
           {collection.data.charts.DAY?.length ? (
             <Rows
-              compact
               rank
               rows={collection.data.charts.DAY.slice(0, 5)}
               d={d}
@@ -396,82 +352,18 @@ export function Album({
 }: {
   d: Pick<Deck, "id" | "playing" | "catalog" | "recent"> & { track?: Song };
 }) {
-  return (
-    <div
-      className="album"
-      data-idle={!d.track || (!d.playing && !d.recent.includes(d.id))}
-    >
-      <div
-        className="record"
-        aria-label="SyncMusic LP"
-        style={{ "--tint": d.track?.color ?? "#a7adff" } as CSSProperties}
-      >
-        <div
-          className="platter"
-          data-playing={d.playing}
-          style={{ animationPlayState: d.playing ? "running" : "paused" }}
-        >
-          <div className="glint" />
-        </div>
+  const rotation=useSpin(d.playing,d.track?.url);
+  const idle=!d.track||(!d.playing&&!d.recent.includes(d.id));
+  return <div className="album" data-idle={idle}>
+    <div className="record" aria-label="SyncMusic LP">
+      <div className="rotor" ref={rotation}>
+        <div className="platter" data-playing={d.playing}/>
         <div className="label">
-          <div className="brandLabel">
-            <svg viewBox="0 0 350 350" aria-hidden="true">
-              <circle
-                cx="175"
-                cy="63"
-                r="25"
-                stroke="#acbce4"
-                strokeWidth="3"
-                fill="none"
-              />
-              <circle cx="175" cy="63" r="17" fill="#111221" />
-              <text
-                x="175"
-                y="136"
-                fontSize="39"
-                fontWeight="600"
-                textAnchor="middle"
-                fill="#f1f4f8"
-              >
-                SyncMusic
-              </text>
-              <circle cx="175" cy="175" r="18" fill="#090b10" />
-            </svg>
-          </div>
-          {Array.from(new Set([-1, d.id, ...d.recent.slice(0, 2)])).map((i) => (
-            <div
-              className="layer"
-              key={i}
-              style={{ opacity: i === d.id ? 1 : 0 }}
-              aria-hidden={i !== d.id}
-            >
-              <Cover id={i} song={d.catalog[i]} />
-            </div>
-          ))}
+          {!idle&&<Cover id={d.id} song={d.track}/>}
+          {idle&&<div className="sigLogo"><AudioLines/>SyncMusic</div>}
         </div>
-      </div>
-      <div className="sleeve">
-        {Array.from(new Set([-1, d.id, ...d.recent.slice(0, 2)])).map((i) => (
-          <div
-            key={i}
-            className="layer"
-            style={{ opacity: i === d.id ? 1 : 0 }}
-            aria-hidden={i !== d.id}
-          >
-            {i < 0 || !d.catalog[i]?.cover ? (
-              <div className="art">
-                <Sky />
-                <b>
-                  <AudioLines />
-                  SyncMusic
-                </b>
-              </div>
-            ) : (
-              <Cover id={i} song={d.catalog[i]} />
-            )}
-          </div>
-        ))}
       </div>
     </div>
-  );
+    <div className="sleeve">{!idle&&<div key={d.track?.url} className="layer"><Cover id={d.id} song={d.track}/></div>}</div>
+  </div>;
 }

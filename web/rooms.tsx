@@ -1,3 +1,5 @@
+import {Rail,useTone} from "./signature";
+import {PanelRightClose,PanelRightOpen} from "lucide-react";
 import { useCollection } from "./collection";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import {
@@ -33,6 +35,7 @@ import { Pop } from "./Pop";
 import "./rooms.css";
 type Summary = { id: string; title: string; count: number };
 type Item = Song & { duration: number };
+type Sample={id:string;position:number;at:number;token:string;base:number;playing:boolean};
 type State = {
   privateRoom: boolean;
   invite?: string;
@@ -50,6 +53,9 @@ type State = {
   now: number;
   token: string;
 };
+// The first media request includes the catalog lookup and CDN redirects.
+const START_TIMEOUT_MS=30000;
+const STALL_TIMEOUT_MS=12000;
 const ticket = "sync-room";
 const stamp = (r: State, offset: number) =>
   Math.min(
@@ -57,6 +63,7 @@ const stamp = (r: State, offset: number) =>
     r.pos + (r.playing ? Math.max(0, Date.now() + offset - r.base) : 0),
   );
 export function useRoom(deck: Deck, visible: boolean) {
+  const [samples,setSamples]=useState<Sample[]>([]);
   const [list, rooms] = useState<Summary[]>([]),
     [room, setRoom] = useState<State | null>(null),
     [me, identify] = useState(""),
@@ -66,7 +73,8 @@ export function useRoom(deck: Deck, visible: boolean) {
     [heardToken, markHeard] = useState(""),
     [playing, spin] = useState(false),
     [pending, wait] = useState(false),
-    [draft, write] = useState("");
+    [ack, clearDraft] = useState(0);
+  const draft=useRef("");
   const shared = useRef<HTMLAudioElement>(null),
     socket = useRef<WebSocket | null>(null),
     offset = useRef(0),
@@ -76,6 +84,7 @@ export function useRoom(deck: Deck, visible: boolean) {
     enabled = useRef(false),
     blocked = useRef(false),
     awaitingState = useRef(false),
+    waitingForStart = useRef(true),
     stalledAt = useRef(0),
     lastTime = useRef(-1);
   const [invitation, setInvitation]=useState(sessionStorage.getItem("smInvite") || "");
@@ -93,7 +102,10 @@ export function useRoom(deck: Deck, visible: boolean) {
     if(room && invitation.split(".")[0]===room.id) clearInvite();
   },[room?.id,invitation]);
   const [resume, restoring] = useState(!!sessionStorage.getItem(ticket));
-  const active = visible || !!room || resume;
+  // Both the first collection request and the WS handshake may issue a guest cookie.
+  // Finish the former before connecting so a late response cannot replace the room identity.
+  const collection=useCollection();
+  const active = (visible || !!room || resume) && (collection.ready || !!collection.error);
   function send(op: string, fields: object = {}) {
     const ws = socket.current;
     if (ws?.readyState !== WebSocket.OPEN) {
@@ -126,7 +138,7 @@ export function useRoom(deck: Deck, visible: boolean) {
     blocked.current = true;
     warn(message);
   }
-  function align() {
+  function align(force=false) {
     const r = latest.current,
       a = shared.current;
     if (
@@ -145,6 +157,7 @@ export function useRoom(deck: Deck, visible: boolean) {
       a.pause();
       if (a.src.startsWith("blob:")) URL.revokeObjectURL(a.src);
       source.current = r.token;
+      waitingForStart.current = true;
       lastTime.current = -1;
       stalledAt.current = 0;
       a.playbackRate = 1;
@@ -153,16 +166,20 @@ export function useRoom(deck: Deck, visible: boolean) {
     }
     const pos = stamp(r, offset.current) / 1000;
     const now = performance.now();
-    if (!r.playing || a.currentTime !== lastTime.current) {
+    if (!r.playing || lastTime.current < 0 || (!waitingForStart.current && a.currentTime !== lastTime.current)) {
       lastTime.current = a.currentTime;
       stalledAt.current = now;
-    } else if (now - stalledAt.current > 12000) {
+    } else if (now - stalledAt.current > (waitingForStart.current ? START_TIMEOUT_MS : STALL_TIMEOUT_MS)) {
+      if(waitingForStart.current){
+        playbackFailure("음원을 불러오는 데 시간이 오래 걸려요. 연결을 확인하고 함께 듣기를 다시 시작해 주세요.");
+        return;
+      }
       playbackFailure("공유 음원이 멈췄어요. 연결을 확인하고 듣기 시작을 다시 눌러 주세요.");
       return;
     }
     if (a.readyState > 0) {
       const drift = pos - a.currentTime;
-      if (!a.seeking && Math.abs(drift) > (r.playing ? 0.24 : 0.035)) {
+      if (!a.seeking && Math.abs(drift) > (force?0.015:r.playing ? 0.24 : 0.035)) {
         const target = Math.min(a.duration || pos, pos);
         let available = false;
         for (let i = 0; i < a.seekable.length; i++) {
@@ -205,6 +222,7 @@ export function useRoom(deck: Deck, visible: boolean) {
     }
   }
   useEffect(() => {
+    const alignNow=()=>align();
     const a = shared.current!,
       personal = deck.audio.current!;
     function heard() {
@@ -212,6 +230,8 @@ export function useRoom(deck: Deck, visible: boolean) {
         a.pause();
         return;
       }
+      waitingForStart.current=false;
+      stalledAt.current=performance.now();
       markHeard(source.current);
       spin(true);
       align();
@@ -231,18 +251,18 @@ export function useRoom(deck: Deck, visible: boolean) {
     personal.addEventListener("volumechange", volume);
     personal.addEventListener("play", personalPlay);
     a.addEventListener("playing", heard);
-    a.addEventListener("loadedmetadata", align);
+    a.addEventListener("loadedmetadata", alignNow);
     const stops = ["waiting", "pause", "ended", "error"];
     stops.forEach((x) => a.addEventListener(x, still));
     const timer = setInterval(align, 450);
-    document.addEventListener("visibilitychange", align);
+    document.addEventListener("visibilitychange", alignNow);
     return () => {
-      document.removeEventListener("visibilitychange", align);
+      document.removeEventListener("visibilitychange", alignNow);
       clearInterval(timer);
       personal.removeEventListener("volumechange", volume);
       personal.removeEventListener("play", personalPlay);
       a.removeEventListener("playing", heard);
-      a.removeEventListener("loadedmetadata", align);
+      a.removeEventListener("loadedmetadata", alignNow);
       stops.forEach((x) => a.removeEventListener(x, still));
       if (a.src.startsWith("blob:")) URL.revokeObjectURL(a.src);
     };
@@ -272,8 +292,15 @@ export function useRoom(deck: Deck, visible: boolean) {
         if (secret) send("resume", { ticket: secret });
         ping = window.setInterval(() => {
           if (Date.now() - last > 18000 && !document.hidden) ws.close();
-          else send("ping", { sent: Date.now() });
-        }, 4000);
+          else {
+            const r=latest.current,a=shared.current,sent=Date.now();
+            const measured=enabled.current&&!awaitingState.current&&r&&a&&a.readyState>=2&&!a.seeking&&!a.ended&&
+              r.token===source.current&&Number.isFinite(best.current)&&r.playing===!a.paused;
+            send("ping",{sent,rail:!!r,...(measured&&r&&a?{
+              base:r.base,playing:r.playing,at:Math.round(sent+offset.current),position:Math.round(a.currentTime*1000)
+            }:{})});
+          }
+        }, 2000);
       };
       ws.onmessage = (e) => {
         if (closed || ws !== socket.current) return;
@@ -281,6 +308,7 @@ export function useRoom(deck: Deck, visible: boolean) {
         const m = JSON.parse(e.data);
         switch (m.type) {
           case "pong": {
+            if(Array.isArray(m.samples))setSamples(m.samples);
             const rtt = last - m.sent;
             if (rtt >= 0 && (rtt <= best.current + 12 || (rtt < 1000 && Math.abs(m.now - last + rtt/2 - offset.current) > 1000))) {
               offset.current = m.now - last + rtt / 2;
@@ -311,7 +339,7 @@ export function useRoom(deck: Deck, visible: boolean) {
             wait(false);
             break;
           case "ack":
-            write("");
+            draft.current="";clearDraft(n=>n+1);
             wait(false);
             break;
           case "left":
@@ -321,7 +349,7 @@ export function useRoom(deck: Deck, visible: boolean) {
             wait(false);
             restoring(false);
             identify("");
-            write("");
+            draft.current="";clearDraft(n=>n+1);
             sessionStorage.removeItem(ticket);
             warn("");
             break;
@@ -331,6 +359,7 @@ export function useRoom(deck: Deck, visible: boolean) {
         clearInterval(ping);
         if (closed) return;
         online(false);
+        setSamples([]);
         wait(false);
         awaitingState.current = true;
         lastTime.current = -1;
@@ -349,8 +378,8 @@ export function useRoom(deck: Deck, visible: boolean) {
     };
   }, [active]);
   function chat() {
-    if (!draft.trim() || pending) return;
-    if (send("chat", { text: draft.trim() })) wait(true);
+    if (!draft.current.trim() || pending) return;
+    if (send("chat", { text: draft.current.trim() })) wait(true);
   }
   return {
     me,
@@ -361,6 +390,8 @@ export function useRoom(deck: Deck, visible: boolean) {
     warn,
     error,
     shared,
+    samples,
+    resync:()=>align(true),
     heardToken,
     playing,
     listening,
@@ -371,12 +402,12 @@ export function useRoom(deck: Deck, visible: boolean) {
     invitation,
     clearInvite,
     draft,
-    write,
+    ack,
     pending,
     chat,
   };
 }
-type Hub = ReturnType<typeof useRoom>;
+export type Hub = ReturnType<typeof useRoom>;
 function InviteTools({h,r}:Props) {
   const [result,report]=useState("");
   const link=location.origin+"/#invite="+r.id+"."+r.invite;
@@ -389,17 +420,21 @@ function InviteTools({h,r}:Props) {
   }
   return <div className="inviteTools">
     <small>{r.privateRoom ? <><LockKeyhole size={15}/>비공개 · 링크로 입장</> : "공개 음악방"}</small>
+    {(r.invite||r.host===h.me)&&<Pop label="초대" trigger={<><Link2/>초대</>}>
     {r.invite && <button disabled={!h.connected} onClick={copy}><span><Link2 size={17}/>초대 링크 복사</span></button>}
     {r.host===h.me && <button disabled={!h.connected} onClick={()=>{
       if(confirm("새 링크를 만들면 이전 링크는 만료됩니다. 현재 참여자는 유지됩니다. 새로 만들까요?")){
         h.send("renewInvite");
       }
     }}><span><RefreshCw size={15}/>링크 재발급</span></button>}
+    </Pop>}
     {r.invite && (result==="manual" ? <input readOnly aria-label="초대 링크" value={link} onFocus={e=>e.target.select()}/> :
       <small role="status">{result}</small>)}
   </div>;
 }
-export function Together({ h }: { h: Hub }) {
+export function Together({ h,filterId,clear }: { h: Hub;filterId:string;clear:()=>void }) {
+  const [lastRead,read]=useState(0);
+  const [panel,showPanel]=useState(()=>window.innerWidth>900);
   const [name, nick] = useState(sessionStorage.getItem("room-nick") || ""),
     [title, titleSet] = useState(""),
     [privateRoom, hide] = useState(false);
@@ -409,6 +444,9 @@ export function Together({ h }: { h: Hub }) {
     h.send(id ? "join" : "create", { id, name, title, invite, privateRoom });
   }
   const r = h.room;
+  const latest=r?.messages.at(-1)?.at||0;
+  useEffect(()=>{if(panel||!r)read(latest)},[latest,panel,r?.id]);
+  const unseen=panel?0:r?.messages.filter(m=>m.at>lastRead&&m.id!==h.me).length||0;
   return (
     <div className="together">
       <div className="roomhead">
@@ -419,6 +457,8 @@ export function Together({ h }: { h: Hub }) {
         <small className={h.connected ? "connected" : ""}>
           {h.connected ? "연결됨" : "연결 중…"}
         </small>
+        {r&&<><div className="roomFaces" aria-label={r.members.length+"명"}>{r.members.slice(0,4).map(m=><b title={m.name} key={m.id}>{Array.from(m.name)[0]}</b>)}<span>{r.members.length}명</span></div>
+          <button aria-expanded={panel} aria-label={panel?"채팅 접기":"채팅 열기"} onClick={()=>showPanel(!panel)}><span>{panel?<PanelRightClose/>:<PanelRightOpen/>}{!!unseen&&<b>{unseen}</b>}</span></button></>}
         {r && (
           <button disabled={!h.connected} onClick={() => h.send("leave")}>
             <span>
@@ -443,9 +483,9 @@ export function Together({ h }: { h: Hub }) {
       {r ? (
         <>
         <InviteTools h={h} r={r}/>
-        <div className="roomgrid">
+        <div className="roomgrid" data-open={panel} data-listening={h.listening}>
           <Shared h={h} r={r} />
-          <Conversation h={h} r={r} />
+          <Conversation key={r.id} h={h} r={r} visible={panel} close={()=>showPanel(false)}/>
           <Queue h={h} r={r} />
         </div>
         </>
@@ -502,7 +542,8 @@ export function Together({ h }: { h: Hub }) {
           </section>
           <h3>열린 음악방 · {h.list.length}</h3>
           <div className="available">
-            {h.list.map((x) => (
+            {filterId&&<button onClick={clear}>전체 방 보기</button>}
+            {h.list.filter(x=>!filterId||x.id===filterId).map((x) => (
               <button
                 className="glass"
                 key={x.id}
@@ -528,20 +569,33 @@ export function Together({ h }: { h: Hub }) {
   );
 }
 type Props = { r: State; h: Hub };
+function SyncCheck({h,r}:Props){
+ const [status,update]=useState("확인 중");
+ useEffect(()=>{
+  const read=()=>{
+   const a=h.shared.current;
+   update(!h.connected?"재연결 중":!a||a.readyState<2||a.seeking||r.playing!==!a.paused||r.playing&&!h.playing?"준비 중":
+     Math.abs(stamp(r,h.offset.current)-a.currentTime*1000)<240?"동기화됨":"위치 조정 중");
+  };
+  read();const id=setInterval(read,500);return()=>clearInterval(id);
+ },[r,h.connected,h.playing]);
+ return <button className="syncCheck" disabled={!h.connected} onClick={h.resync} aria-label="내 재생 위치 다시 맞추기"><span><RefreshCw/>{status} · 다시 맞추기</span></button>
+}
+export function RoomRail({h,r,label}:Props&{label:string}){
+ const [now,set]=useState(Date.now());
+ useEffect(()=>{const id=setInterval(()=>set(Date.now()),250);return()=>clearInterval(id)},[]);
+ const item=r.queue[r.index],length=(item?.duration||0)/1000;
+ const markers=h.connected?h.samples.flatMap(s=>{
+   const m=r.members.find(x=>x.id===s.id);
+   const elapsed=now+h.offset.current-s.at;
+   if(!m?.online||m.blocked||s.token!==r.token||s.base!==r.base||s.playing!==r.playing||elapsed>5000)return [];
+   return [{id:s.id,name:m.name,host:s.id===r.host,self:s.id===h.me,time:Math.min(length,(s.position+(s.playing?Math.max(0,elapsed):0))/1000)}];
+ }):[];
+ return <Rail key={r.token} label={label} value={stamp(r,h.offset.current)/1000} length={length}
+   disabled={!item||!h.connected||!(r.host===h.me||r.all)} markers={markers} seek={seconds=>h.send("seek",{pos:Math.round(seconds*1000)})}/>
+}
 function Shared({ h, r }: Props) {
-  const [pos, set] = useState(0);
-  const dragging = useRef(false);
-  useEffect(() => {
-    dragging.current = false;
-  }, [r.token]);
-  useEffect(() => {
-    const update = () => {
-      if (!dragging.current) set(stamp(r, h.offset.current));
-    };
-    update();
-    const t = setInterval(update, 250);
-    return () => clearInterval(t);
-  }, [r, h.offset]);
+  const tone=useTone(r.queue[r.index]);
   const item = r.queue[r.index],
     can = h.connected && (r.host === h.me || r.all);
   const id = item ? 0 : -1;
@@ -551,7 +605,7 @@ function Shared({ h, r }: Props) {
     h.send("choose", { index: i, url: r.queue[i].url });
   }
   return (
-    <section className="glass shared">
+    <section className="glass shared" style={tone}>
       <Album
         d={{
           catalog,
@@ -573,20 +627,22 @@ function Shared({ h, r }: Props) {
                   ? "버퍼링 중"
                   : "재생 대기 중"}
         </small>
+        <div className="sigRole">{r.host===h.me?"방장":r.all?"참여자 · 재생 제어 가능":"참여자"}</div>
         <h3>{item?.name || "공유할 곡을 추가하세요"}</h3>
         <p>{item?.artist || "아래 공유 재생목록에서 선택하세요."}</p>
+        {h.listening&&item&&<SyncCheck h={h} r={r}/>}
         <button
-          className="solid listenNow"
+          className="solid listenNow" title="방의 재생 상태를 바꾸지 않고 내 기기에서만 듣거나 중지합니다"
           disabled={!h.connected && !h.listening}
           onClick={h.listening ? h.stop : h.start}
         >
           <span>
             <Headphones />
-            {h.listening ? "듣기 중지" : "듣기 시작"}
+            {h.listening ? "나만 듣기 중지" : "함께 듣기 시작"}
           </span>
         </button>
       </div>
-      <div className="transport">
+      {!h.listening&&<div className="transport">
         <button
           disabled={!can || r.index <= 0}
           aria-label="공유 이전 곡"
@@ -612,34 +668,16 @@ function Shared({ h, r }: Props) {
             <SkipForward />
           </span>
         </button>
-        <small>{time(pos / 1000)}</small>
-        <input
-          type="range"
-          aria-label="공유 재생 위치"
-          min={0}
-          max={item?.duration || 1}
-          step={100}
-          value={pos}
-          disabled={!can || !item}
-          onChange={(e) => set(+e.target.value)}
-          onPointerDown={() => (dragging.current = true)}
-          onPointerCancel={() => (dragging.current = false)}
-          onPointerUp={(e) => {
-            if (dragging.current)
-              h.send("seek", { pos: +e.currentTarget.value });
-            dragging.current = false;
-          }}
-          onKeyUp={(e) => {
-            if (/^(Arrow|Page|End|Home)/.test(e.key))
-              h.send("seek", { pos: +e.currentTarget.value });
-          }}
-        />
-        <small>{time((item?.duration || 0) / 1000)}</small>
-      </div>
+        <RoomRail h={h} r={r} label="공유 재생 위치"/>
+      </div>}
     </section>
   );
 }
-function Conversation({ h, r }: Props) {
+function Conversation({ h, r,close,visible }: Props & {close:()=>void;visible:boolean}) {
+  const [draft,write]=useState(h.draft.current),[unread,count]=useState(0),[members,expand]=useState(false);
+  useEffect(()=>write(h.draft.current),[h.ack]);
+  const pinned=useRef(true);
+  function bottom(){const el=box.current!;el.scrollTop=el.scrollHeight;pinned.current=true;count(0)}
   const box = useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   const [target,choose]=useState<{id:string;name:string;ref?:string;text?:string}>();
@@ -657,13 +695,15 @@ function Conversation({ h, r }: Props) {
     if(h.send(op,{target:target.id,ref:target.ref,reason,enabled:!person?.blocked}))dialog.current?.close();
   }
   useEffect(() => {
-    const el = box.current!;
-    el.scrollTop = el.scrollHeight;
-  }, [r.messages.at(-1)?.at]);
+    if(!visible)return;
+    if(pinned.current||r.messages.at(-1)?.id===h.me)bottom();
+    else count(n=>n+1);
+  }, [r.messages.at(-1)?.at,visible]);
   return (
     <section className="glass conversation">
       <h3>
-        참여자 {r.members.length}
+        채팅 · 참여자 {r.members.length}
+        <button className="closeChat" onClick={close} aria-label="패널 닫기"><span>×</span></button>
         <button
           disabled={r.host !== h.me || !h.connected}
           aria-label="재생 권한 변경"
@@ -672,9 +712,10 @@ function Conversation({ h, r }: Props) {
           <span>{r.all ? "모두 제어" : "방장만 제어"}</span>
         </button>
       </h3>
-      <div className="members">
+      {r.members.length>5&&<button onClick={()=>expand(!members)} aria-expanded={members}>{members?"참여자 접기":"참여자 모두 보기"}</button>}
+      <div className="members" data-more={members}>
         {r.members.map((m) => (
-          <span key={m.id}>
+          <span key={m.id}><b className="avatar">{Array.from(m.name)[0]}</b>
             {r.host === m.id && <Crown />}
             {m.id===h.me ? m.name+" (나)" :
               <button className="memberTools" aria-label={m.name+" 참여자 관리"} onClick={()=>open(m)}>
@@ -684,13 +725,13 @@ function Conversation({ h, r }: Props) {
           </span>
         ))}
       </div>
-      <div className="log" role="log" ref={box}>
+      <div className="log" role="log" ref={box} onScroll={e=>{const el=e.currentTarget;if(!visible)return;pinned.current=el.scrollHeight-el.scrollTop-el.clientHeight<35;if(pinned.current)count(0)}}>
         {!r.messages.length && <p>첫 메시지를 보내 보세요.</p>}
         {r.messages.map((msg, i) => (
-          <div key={msg.at + ":" + i}>
-            <b>{msg.name}</b>
+          <div key={msg.at + ":" + i} data-me={msg.id===h.me}>
+            {(!i||r.messages[i-1].id!==msg.id||msg.at-r.messages[i-1].at>60000)&&<b>{msg.name}</b>}
             {msg.id!==h.me && msg.ref &&
-              <button className="reportMessage" aria-label={msg.name+" 메시지 신고"} onClick={()=>open(msg)}><Flag size={14}/></button>}
+              <span className="reportMenu"><Pop trigger={<Ellipsis/>} label={msg.name+" 메시지 더보기"}><button onClick={()=>open(msg)}><span><Flag size={14}/>메시지 신고</span></button></Pop></span>}
             <small>
               {new Date(msg.at).toLocaleTimeString("ko-KR", {
                 hour: "2-digit",
@@ -719,13 +760,14 @@ function Conversation({ h, r }: Props) {
         <button className="solid" disabled={!h.connected||!reason} onClick={()=>submit("report")}><span><Flag/>신고 접수</span></button>
         <button onClick={()=>dialog.current?.close()}><span>닫기</span></button>
       </dialog>
+      {!!unread&&<button className="jumpChat" onClick={bottom}>새 메시지 · 아래로 ↓</button>}
       <div className="compose">
         <textarea
           aria-label="채팅"
           placeholder="메시지 입력"
-          value={h.draft}
+          value={draft}
           readOnly={h.pending}
-          onChange={(e) => h.write(e.target.value)}
+          onChange={(e) => {h.draft.current=e.target.value;write(e.target.value)}}
           onKeyDown={(e) => {
             if (
               e.key === "Enter" &&
@@ -738,7 +780,7 @@ function Conversation({ h, r }: Props) {
           }}
         />
         <button
-          disabled={!h.connected || h.pending || !h.draft.trim()}
+          disabled={!h.connected || h.pending || !draft.trim()}
           onClick={h.chat}
           aria-label="보내기"
         >

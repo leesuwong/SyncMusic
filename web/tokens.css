@@ -1,0 +1,14 @@
+@font-face{font-family:Pretendard;src:url('/fonts/Pretendard-Regular.otf');font-weight:100 500;font-display:swap}
+@font-face{font-family:Pretendard;src:url('/fonts/Pretendard-SemiBold.otf');font-weight:501 900;font-display:swap}
+@property --album-tone{syntax:"<color>";inherits:true;initial-value:#d8cde9}
+.shell,.shell.entry{
+ --base:#f7f7f9;--ink:#20232d;--accent:#5869b5;--line:#20232d16;--light:#eff0fb;--surface:#fff;--deep:#f0f1f5;
+ --muted:#666e80;--selected:#eceefb;--brand:#6677be;--rail:#b2b7c6;--sidebar:#ffffffcf;
+ --dock:#fff;--secondary:#a99ad6;--surface-hover:#eff0fb;--shadow:0 12px 38px #14152922;--space:8px;--glass:.82;--success:#408876;--warning:#c98045;--panel-time:.3s;--cover-time:.5s;--tone-time:.95s;--pad:clamp(26px,3.7vw,78px);--radius:22px;--fast:155ms;
+ background:var(--base);color:var(--ink);font:15px Pretendard,"Noto Sans KR Variable",sans-serif;
+ font-variant-numeric:tabular-nums;transition:color .24s,background-color .28s;min-width:0;overflow:hidden
+}
+.shell[data-theme=Midnight],.shell.entry[data-theme=Midnight]{
+ color-scheme:dark;--dock:#161a27;--secondary:#b7a1e8;--surface-hover:#292f43;--success:#99dacc;--base:#10121a;--ink:#f3f4f8;--accent:#9ba8f5;--line:#ffffff1a;--light:#28282e;
+ --surface:#1c2030;--deep:#202536;--muted:#b3bad2;--selected:#9ba8f526;--brand:#7887ce;--rail:#60606a;--sidebar:#171a26
+}

@@ -18,32 +18,40 @@ import java.util.*;
 @RequestMapping("/api/music")
 public class CollectionApi {
     final JdbcTemplate db;
-    private final Accounts accounts; private final AudioStore audio; public CollectionApi(JdbcTemplate db,Accounts accounts,AudioStore audio){this.audio=audio;this.db=db;this.accounts=accounts;}
-    record Track(String url,String name,String artist,String cover,long count){}
+    private final Accounts accounts; private final AudioStore audio; private final RoomHub rooms;
+    public CollectionApi(JdbcTemplate db,Accounts accounts,AudioStore audio,RoomHub rooms){this.rooms=rooms;this.audio=audio;this.db=db;this.accounts=accounts;}
+    record Track(String url,String name,String artist,String cover,long count,long duration){
+        Track(String url,String name,String artist,String cover,long count){this(url,name,artist,cover,count,0);}
+    }
     record Folder(String id,String name,List<Track> songs){}
     record State(List<Track> likes,List<Track> recent,List<Folder> lists,Map<ChartPeriod,List<Track>> charts){}
     record Action(String op,String list,String name,String url,int dir,String token){}
     record Ticket(String owner,long song){}
     static final String COL="s.src,s.title,s.artist,s.art";
-    static final RowMapper<Track> ROW=(r,i)->new Track(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getLong(5));
     static String key(String raw){
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));}
         catch(NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}
     }
     static void valid(boolean ok){if(!ok)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);}
-    String owner(HttpServletRequest req,HttpServletResponse res){ var account=accounts.current(req); if(account!=null)return key("member:"+account.user().id());
+    String owner(HttpServletRequest req,HttpServletResponse res){ var account=accounts.current(req); if(account!=null){
+            if("POST".equals(req.getMethod()) && db.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE",Long.class,account.user().id()).isEmpty())
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            return key("member:"+account.user().id());
+        }
         if(req.getCookies()!=null)for(Cookie c:req.getCookies())
-            if("sm4".equals(c.getName())&&c.getValue().matches("[a-f0-9-]{36}"))return key(c.getValue());
+            if("sm4".equals(c.getName())&&c.getValue().matches("[a-f0-9-]{36}"))return Privacy.guest(db,key(c.getValue()));
         Cookie c=new Cookie("sm4",UUID.randomUUID().toString());
         c.setHttpOnly(true);c.setPath("/api");c.setMaxAge(60*60*24*90);c.setSecure(req.isSecure());
         c.setAttribute("SameSite","Strict");res.addCookie(c);
-        return key(c.getValue());
+        return Privacy.guest(db,key(c.getValue()));
     }
     @GetMapping
-    @Transactional(readOnly=true)
+    @Transactional
     State read(HttpServletRequest req,HttpServletResponse res){
         res.setHeader("Cache-Control","no-store");
         String user=owner(req,res);
+        var durations=rooms.durations();
+        RowMapper<Track> ROW=(r,i)->new Track(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getLong(5),durations.getOrDefault(r.getString(1),0L));
         var likes=db.query("SELECT "+COL+",0 FROM sm4_song s JOIN sm4_heart h ON s.id=h.song_id WHERE h.owner_key=? AND s.src NOT LIKE 'demo:%' ORDER BY h.id DESC",ROW,user);
         var recent=db.query("SELECT "+COL+",0 FROM sm4_song s JOIN (SELECT song_id,MAX(id) latest FROM sm4_play WHERE owner_key=? AND song_id NOT IN (SELECT id FROM sm4_song WHERE src LIKE 'demo:%') GROUP BY song_id ORDER BY latest DESC LIMIT 6) p ON s.id=p.song_id ORDER BY p.latest DESC",ROW,user);
         var lists=db.query("SELECT id,title FROM sm4_list WHERE owner_key=? ORDER BY created_ms,id",
@@ -128,7 +136,7 @@ public class CollectionApi {
         switch(a.op){
             case "rename" -> db.update("UPDATE sm4_list SET title=? WHERE id=?",name,a.list);
             case "delete" -> db.update("DELETE FROM sm4_list WHERE id=?",a.list);
-            case "add","remove","move" -> {
+            case "add","remove","move","reorder" -> {
                 long id=song(session,a.url);
                 var ids=db.queryForList("SELECT i.song_id FROM sm4_item i JOIN sm4_song s ON s.id=i.song_id WHERE i.list_id=? AND s.src NOT LIKE 'demo:%' ORDER BY i.pos,i.item_id",Long.class,a.list);
                 int removed=db.queryForObject("SELECT COUNT(*) FROM sm4_item WHERE list_id=?",Integer.class,a.list)-ids.size();
@@ -137,6 +145,14 @@ public class CollectionApi {
                 if(a.op.equals("remove")&&i>=0){
                     db.update("DELETE FROM sm4_item WHERE list_id=? AND song_id=?",a.list,id);
                     db.update("UPDATE sm4_item SET pos=pos-1 WHERE list_id=? AND pos>?",a.list,i);
+                }
+                if(a.op.equals("reorder")){
+                    valid(i>=0 && a.dir>=0 && a.dir<ids.size());
+                    if(i!=a.dir){
+                        db.update("UPDATE sm4_item SET pos=pos+? WHERE list_id=? AND pos BETWEEN ? AND ? AND song_id<>?",
+                            i<a.dir?-1:1,a.list,Math.min(i,a.dir),Math.max(i,a.dir),id);
+                        db.update("UPDATE sm4_item SET pos=? WHERE list_id=? AND song_id=?",a.dir,a.list,id);
+                    }
                 }
                 if(a.op.equals("move")){
                     int j=i+a.dir;valid(i>=0&&Math.abs(a.dir)==1&&j>=0&&j<ids.size());
@@ -152,4 +168,3 @@ public class CollectionApi {
     @ResponseStatus(HttpStatus.CONFLICT)
     void duplicate(){}
 }
-

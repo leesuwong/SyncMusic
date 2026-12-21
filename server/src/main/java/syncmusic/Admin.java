@@ -26,7 +26,7 @@ class Admin {
         this.safety=safety;
         this.owner=owner.strip().toLowerCase(Locale.ROOT);
     }
-    private boolean isOwner(UserDAO.Account user){
+    boolean isOwner(UserDAO.Account user){
         return user!=null && user.verified() && !owner.isEmpty() && owner.equals(db.queryForObject(
             "SELECT email FROM users WHERE id=? AND email_verified_at IS NOT NULL",String.class,user.user().id()));
     }
@@ -95,7 +95,7 @@ class Admin {
     @PostMapping("/api/admin/review/{id}/{reviewed}")
     void review(HttpServletRequest request,@PathVariable long id,@PathVariable boolean reviewed){
         requireOwner(request);
-        db.update("UPDATE sm10_reports SET reviewed=? WHERE id=?",reviewed,id);
+        db.update("UPDATE sm10_reports SET reviewed=?, reviewed_ms=? WHERE id=?",reviewed,reviewed?System.currentTimeMillis():null,id);
     }
     @PostMapping("/api/admin/logout/{id}")
     void revoke(HttpServletRequest request,@PathVariable long id){

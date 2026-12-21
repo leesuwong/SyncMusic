@@ -1,0 +1,5 @@
+/server/target/
+/data/
+*.log
+/docs/failed.png
+.env

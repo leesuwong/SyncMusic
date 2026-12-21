@@ -9,7 +9,7 @@ export const themes = [
   "Pearl",
 ];
 export const defaults = {
-  theme: "Midnight",
+  theme: "Pearl",
   animations: true,
   shuffle: false,
   repeat: 0,
@@ -28,7 +28,7 @@ export const defaults = {
 export type Prefs = typeof defaults;
 const localKey = "syncmusic.guest.preferences";
 export function usePrefs(account: ReturnType<typeof useAccount>) {
-  const [values, render] = useState(defaults),
+  const [values, render] = useState(()=>({...defaults,theme:localStorage.getItem("sm-signature-mode")==="dark"?"Midnight":"Pearl"})),
     [volume, level] = useState(0.7),
     [state, status] = useState("불러오는 중"),
     [ready, enable] = useState(false);
@@ -47,12 +47,13 @@ export function usePrefs(account: ReturnType<typeof useAccount>) {
         data = await r.json();
       } else
         data = JSON.parse(localStorage.getItem(localKey) || "null") ?? {
-          theme: localStorage.getItem("glass") || "Midnight",
+          theme: localStorage.getItem("glass") || "Pearl",
         };
       const init = { ...defaults, ...data };
-      if (!themes.includes(init.theme)) init.theme = "Midnight";
+      init.theme = themes.includes(init.theme) && init.theme!=="Pearl" ? "Midnight" : "Pearl";
       active.current = init;
       render(init);
+      localStorage.setItem("sm-signature-mode",init.theme==="Pearl"?"light":"dark");
       level(init.rememberVolume ? init.lastVolume : init.defaultVolume);
       enable(true);
       status(username ? "계정에 저장됨" : "이 브라우저에 저장됨");
@@ -107,6 +108,7 @@ export function usePrefs(account: ReturnType<typeof useAccount>) {
       return;
     active.current = { ...active.current, ...patch };
     render(active.current);
+    if(patch.theme)localStorage.setItem("sm-signature-mode",patch.theme==="Pearl"?"light":"dark");
     delta.current = { ...delta.current, ...patch };
     status("저장 중…");
     clearTimeout(timer.current);
@@ -146,7 +148,7 @@ export function fromJava(text: string) {
       Object.assign(patch, { [key]: v === "true" });
     if (k === "theme") {
       const theme = themes.find((x) => x.toUpperCase() === v.toUpperCase());
-      if (theme) patch.theme = theme;
+      if (theme) patch.theme = theme==="Pearl"?"Pearl":"Midnight";
     }
     if (k === "repeat" && ["OFF", "ALL", "ONE"].includes(v))
       patch.repeat = ["OFF", "ALL", "ONE"].indexOf(v);

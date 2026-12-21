@@ -13,7 +13,7 @@ RUN mvn -B -ntp package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
-COPY --from=api /build/server/target/syncmusic-web-2.0.0.jar /app/app.jar
+COPY --from=api /build/server/target/syncmusic-web-3.0.0.jar /app/app.jar
 USER 10001:10001
 ENV SPRING_PROFILES_ACTIVE=render
 EXPOSE 10000

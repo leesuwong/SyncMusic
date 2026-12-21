@@ -1,0 +1,128 @@
+.shell .authform{gap:15px}
+.shell.entry .account:not(.entering) .authform{padding:clamp(16px,3vw,32px)}
+.shell .authform .consent{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 6px;font-size:13px}
+.shell .authform :is(.consent,.options) label{display:flex;align-items:center;flex-direction:row;gap:8px;margin:0;cursor:pointer;font-size:inherit}
+.shell .authform input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--brand)}
+.consent a{color:var(--accent);text-underline-offset:3px}
+.consent small{grid-column:1/-1;color:var(--muted)}
+.shell .authform .options{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.shell .authform .guestEntry{background:var(--deep);color:var(--ink)}
+.shell .authform .install{color:var(--muted);font-size:13px}
+.shell[data-theme=Midnight] footer{background:var(--dock)}
+.shell[data-theme=Midnight] .record{outline:1px solid #ffffff26;box-shadow:0 13px 25px #05071358}
+.shell[data-theme=Midnight] .sigPrimary{background:var(--accent);color:var(--base)}
+.shell[data-theme=Midnight] .sigRail{--rail:#737b92;--brand:#b6bffc}
+.shell .sigCard .sigArt,.shell .playrow .sigArt{transition:box-shadow .2s,transform .2s}
+.shell :is(.sigCard,.playrow):is(:hover,:focus-visible) .sigArt{box-shadow:0 7px 14px #10132326;transform:scale(1.012)}
+.equal{display:flex;align-items:center;gap:3px;height:20px}
+.shell .equal i{background:white;width:3px;height:17px;border-radius:5px;animation:meter .48s ease-in-out infinite alternate}
+.equal i:nth-child(2){animation-delay:-.31s}.equal i:last-child{animation-delay:-.18s}
+@keyframes meter{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+@media(min-width:901px) and (hover:hover){
+ .shell .musicrow .songtools,.shell .song .songtools,.shell .reportMenu{opacity:0;transition:opacity .15s}
+ .shell :is(.musicrow,.song):is(:hover,:focus-within) .songtools,.shell .log>div:is(:hover,:focus-within) .reportMenu{opacity:1}
+}
+.shell .panel{z-index:15;max-height:min(370px,70dvh);overflow:auto}
+.shell .sigRail .needle{transition:left .12s linear}
+.shell .sigRail:active .needle{transition:none}
+.libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:22px}
+.libCard,.libHero,.libActions,.libFilter,.libTabs,.libCard>div{display:flex;align-items:center;gap:8px;min-width:0}
+.libTabs{flex-wrap:wrap;gap:3px}
+.shell .libTabs button,.shell .libActions button,.shell .libCard button:not(.libCover){display:inline-flex;align-items:center;justify-content:center;padding:0 12px;min-height:38px;border-radius:14px;gap:6px}
+.libTabs [aria-pressed=true],.libActions button,.libCard>div button{background:var(--deep);color:var(--ink)}
+.shell .libTabs [aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.libCard{display:block}.shell .libCover{display:block;width:100%;text-align:left;padding:0}
+.libCover b,.libCover small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libCover b{margin:14px 0 4px;font-size:17px}
+.libCard>div{margin-top:10px;justify-content:space-between}
+.mosaic{display:grid;aspect-ratio:1;border-radius:18px;overflow:hidden;gap:2px;width:100%;background:var(--deep)}
+.mosaic[data-many=true]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.shell .mosaic .sigArt{width:100%;height:100%;border-radius:0;min-width:0;min-height:0}
+.shell .newList{min-height:150px;border:1px dashed var(--rail);border-radius:18px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center}
+.libHero{gap:25px;margin:22px 0}.libHero>.mosaic{width:clamp(120px,16vw,198px);flex:none}
+.libHero h3{font-size:clamp(22px,2.5vw,40px);overflow-wrap:anywhere;margin:10px 0}
+.libActions{flex-wrap:wrap;margin:15px 0}
+.shell .libActions .primary{background:var(--ink);color:var(--base)}
+.libFilter{justify-content:space-between;margin:18px 0}
+.shell .libFilter :is(input,select){max-width:360px;min-width:0;border-radius:12px;background:var(--deep);color:var(--ink);border:0;padding:10px}
+.libFilter input{flex:1}
+.musicrow time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.shell .musicrow .grip{cursor:grab;opacity:.6;padding:5px;font-size:20px}
+.shell .musicrow[data-current=true]{background:var(--selected);border-radius:12px}
+@media(max-width:690px){
+.libHero{flex-direction:column;text-align:center;gap:12px}.libActions{justify-content:center}
+.libGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.shell .libTabs button{padding:0 6px;font-size:12px}
+.shell .musicrow,.shell .musicrow .songtools{gap:1px}
+.shell .musicrow .grip{padding:2px}.shell .musicrow time{font-size:11px}
+}
+.shell .roomgrid[data-open=false] .conversation{display:none}
+.shell .roomgrid[data-open=false] .album{max-width:min(420px,48vh)}
+.shell .roomgrid[data-open=false] .shared{padding-block:22px}
+.shell .roomgrid .shared{transition:padding .3s}
+.shell .members{max-height:75px;overflow:auto}.shell .members[data-more=true]{max-height:150px}
+.shell .log{min-height:60px;overflow-x:hidden}
+.shell .log>div{margin:12px 0}
+.shell .reportMenu{display:inline-flex;vertical-align:middle}
+.shell .reportMenu .pop>button{padding-inline:6px}
+.shell .reportMenu .pop>button span{min-height:22px}
+.shell .jumpChat{color:var(--accent);font-size:12px}
+.shell .log .pop .panel,.shell .inviteTools .pop .panel{background:var(--surface);min-width:156px}
+.shell .sigRail .markers{pointer-events:auto;z-index:3;top:-10px;padding:0;width:22px;height:22px;background:none}
+.shell .markers b{margin:0;box-shadow:0 1px 6px #13183430}
+.shell .markers b[data-late=true]{outline:2px solid var(--warning)}
+.shell .markers .markerInfo{position:absolute;bottom:27px;left:0;background:var(--ink);color:var(--base);font-size:12px;padding:8px 12px;min-width:145px;width:max-content;max-width:200px;white-space:normal;border-radius:12px;pointer-events:none;overflow-wrap:anywhere}
+.shell .markers:is(:focus,:hover){z-index:6}
+.shell .loginLink em{font-style:normal;color:var(--muted);margin-right:3px}
+.shell .track .expand{display:none}
+@media(max-width:690px),(max-height:500px) and (max-width:950px){
+ .shell:not(.entry){grid-template-rows:60px minmax(0,1fr) calc(68px + env(safe-area-inset-bottom))}
+ .shell footer[data-full=false]{position:relative;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr;padding:5px 12px env(safe-area-inset-bottom);gap:3px;overflow:visible}
+ .shell .track{position:relative}
+ .shell .track .expand{display:block;position:absolute;inset:0;z-index:1;background:none!important}
+ .shell .track .songtools{position:relative;z-index:2;margin-left:auto}
+ .shell .track .sigArt{width:42px;height:42px}
+ .shell footer[data-full=false] .center{grid-area:1/2;display:flex;flex-direction:row;align-items:center;width:auto}
+ .shell footer[data-full=false] :is(.volume,.controls button:not(:nth-child(3),:nth-child(4)),.sigProgress time,.markers,.needle,.sigRail input,.bars,.sigBadge){display:none}
+ .shell footer[data-full=false] .controls{gap:4px}
+ .shell footer[data-full=false] .sigProgress{position:absolute;top:0;left:0;right:0;margin:0;width:100%;height:3px;pointer-events:none}
+ .shell footer[data-full=false] .sigRail{height:3px;background:linear-gradient(to right,var(--accent) var(--progress),var(--line) var(--progress))}
+ .shell footer[data-full=false] .sigMeta small{display:block}
+ .shell .loginLink em{display:none}
+ .shell .roomgrid .conversation{top:10px;max-height:calc(100dvh - 90px - env(safe-area-inset-bottom));height:calc(100dvh - 90px - env(safe-area-inset-bottom))}
+}
+.shell footer[data-full=true]{position:fixed;inset:0;z-index:60;height:100dvh;padding:calc(20px + env(safe-area-inset-top)) 7vw calc(22px + env(safe-area-inset-bottom));overflow:auto;display:flex;flex-direction:column;align-items:center;gap:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--album-tone) 38%,var(--surface)),var(--surface) 80%);animation:slideMusic .35s ease-out}
+.shell footer[data-full=true]>div{width:min(100%,510px);flex:none;max-width:none}
+.playerArt>small{pointer-events:none}.playerArt{text-align:center;position:relative;padding-top:10px;margin-top:auto}
+.shell .playerArt .album{margin:clamp(14px,6vh,72px) auto 22px;width:94%;max-width:460px}
+.shell .playerArt .shrink{z-index:5;position:absolute;top:0;left:0;font-size:26px;line-height:1;height:42px;width:42px}
+.shell footer[data-full=true] .track>.sigArt{display:none}
+.shell footer[data-full=true] .track b{font-size:24px}
+.shell footer[data-full=true] .track small{display:block;font-size:16px}
+.shell footer[data-full=true] .center{display:flex;flex-direction:column-reverse;gap:20px}
+.shell footer[data-full=true] .controls{display:flex;justify-content:space-between;width:100%;gap:0}
+.shell footer[data-full=true] .controls button:nth-child(3){width:56px;height:56px}
+.shell footer[data-full=true] .volume{display:flex;justify-content:center;margin-bottom:auto}
+.shell footer[data-full=true] .volume input{display:block;width:50%}
+@keyframes slideMusic{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){.shell *{animation:none!important;transition:none!important}}
+.shell[data-motion=off] *{animation:none!important;transition:none!important}
+.shell header .smartSearch{position:relative;overflow:visible}
+.smartSearch kbd{font:12px inherit;color:var(--muted);white-space:nowrap;font-size:12px}
+.shell .suggestions{position:absolute;inset:calc(100% + 8px) 0 auto;display:grid;background:var(--surface);max-height:55dvh;overflow:auto;padding:12px;z-index:20;box-shadow:var(--shadow)}
+.shell .suggestions small{padding:12px;color:var(--muted)}
+.shell .suggestions button{display:flex;gap:8px;align-items:center;min-height:40px;word-break:break-all;text-align:left}
+.shell .suggestions button:focus{background:var(--selected)}
+.shell header:has(.suggestions){z-index:12;position:relative}
+@media(max-width:900px){.smartSearch kbd{display:none}.shell .suggestions{min-width:220px}}
+
+.shell[data-theme=Midnight] .actions button.sigPrimary:not(.panel button),
+.shell[data-theme=Midnight] .shared .listenNow{background:var(--accent);color:var(--base)}
+.shell[data-theme=Midnight] .actions button.sigPrimary:hover:not(.panel button){background:var(--secondary)}
+.shell .sigCard .reveal{z-index:1;border-radius:50%;pointer-events:none}
+.shell .sigCard .equal{min-height:0;gap:3px;justify-content:center}
+.shell .sigCard .equal i{min-width:0;padding:0}
+.shell .markerInfo{font-variant-numeric:tabular-nums;max-height:25dvh;overflow:auto}
+.shell .song .thumb{transition:transform .2s}
+.shell .song .listen:hover .thumb{transform:scale(1.035)}
+@media(max-width:690px){.shell .sigRecent .songtools button:not(.panel button){width:30px}.shell .sigRecent .songtools button:not(.panel button) span{min-height:30px}}

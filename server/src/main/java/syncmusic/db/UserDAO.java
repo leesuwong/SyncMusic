@@ -36,9 +36,14 @@ public class UserDAO {
     }
     @Transactional
     public void registerVerified(String username,String password,String nickname,String email){
+        registerVerified(username,password,nickname,email,null);
+    }
+    @Transactional
+    public void registerVerified(String username,String password,String nickname,String email,String version){
         try{
             db.update("INSERT INTO users(username,password_hash,nickname,email,email_verified_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)",
                 username,PasswordHash.create(password),nickname.strip(),email);
+            if(version!=null) db.update("INSERT INTO sm11_terms(user_id,version,accepted_ms) VALUES(?,?,?)",verifiedUser(username,email),version,System.currentTimeMillis());
             if(table("playlists")){
                 long id=verifiedUser(username,email);
                 for(String name:List.of("내 음악","좋아하는 곡"))db.update("INSERT INTO playlists(user_id,name) VALUES(?,?)",id,name);

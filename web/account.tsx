@@ -1,3 +1,4 @@
+import {LegalLinks} from "./Legal";
 import { Install } from "./Install";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
@@ -50,7 +51,7 @@ export async function call(route: string, body?: object) {
       r.status === 429
         ? "요청이 많습니다. 1분 후 다시 시도하세요."
         : r.status === 503
-          ? "이메일 발송 설정이 필요합니다."
+          ? "지금은 인증 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요."
           : json.message ||
             "요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.",
     );
@@ -175,6 +176,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
     [busy, lock] = useState(false),
     [error, warn] = useState(""),
     [note, say] = useState("");
+  const [agreed,agree]=useState(false),[read,ack]=useState(false);
   const [challenge, setCode] = useState(""),
     [grant, allow] = useState(""),
     [retry, after] = useState(0),
@@ -196,6 +198,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
     setCode("");
     allow("");
     after(0);
+    agree(false);ack(false);
     a.show(m);
   }
   async function submit(e?: FormEvent, again = false) {
@@ -226,6 +229,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
         throw Error("비밀번호가 일치하지 않습니다.");
       const out = await call("/email", {
         action,
+        termsVersion:register&&agreed?"review-2026-12-16":undefined,privacyRead:register&&read,
         purpose: mode,
         username: user.trim(),
         email: email.trim(),
@@ -345,8 +349,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
           <>
             {disabled && (
               <p className="setup">
-                서버에 이메일 발송 설정이 필요합니다. 기존 계정은 로그인할 수
-                있습니다.
+                지금은 인증 메일을 보낼 수 없어 이 기능을 이용할 수 없어요.
               </p>
             )}
             {step === "REQUEST" && (
@@ -465,11 +468,17 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
                 )}
               </>
             )}
+            {register && <>
+              <div className="consent">
+              <label><input required type="checkbox" checked={agreed} onChange={e=>agree(e.target.checked)}/>이용약관에 동의합니다.</label><a href="/legal.html#terms" target="_blank" rel="noopener" aria-label="이용약관 보기">보기</a>
+              <label><input required type="checkbox" checked={read} onChange={e=>ack(e.target.checked)}/>개인정보처리방침을 확인했습니다.</label><a href="/legal.html#privacy" target="_blank" rel="noopener" aria-label="개인정보처리방침 보기">보기</a>
+              <small>베타 서비스 약관과 개인정보처리방침은 검토 중입니다.</small></div>
+            </>}
             <Button
               type="submit"
               className="full"
               busy={busy}
-              disabled={disabled || (!login && step === "REQUEST" && !!waiting)}
+              disabled={disabled || (register && (!agreed || !read)) || (!login && step === "REQUEST" && !!waiting)}
             >
               {login
                 ? "로그인"
@@ -508,7 +517,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
               <small>
                 {a.status?.mailConfigured
                   ? "게스트 기록과 회원 보관함은 별도로 유지됩니다."
-                  : "신규 가입과 비밀번호 재설정은 준비 중입니다. 기존 계정으로 로그인하거나 게스트로 계속하세요."}
+                  : "지금은 기존 계정 로그인과 게스트 이용만 가능해요. 가입과 비밀번호 재설정에는 이메일 인증이 필요해요."}
               </small>
             )}
           </>
@@ -538,7 +547,7 @@ export function AccountView({ a, leave }: { a: Account; leave: () => void }) {
             <ArrowRight />
           </Button>
         )}
-        {login && <Install/>}
+        {login && <><Install/><LegalLinks/></>}
       </form>
     </section>
   );
